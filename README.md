@@ -51,7 +51,8 @@ serviço. O instalador, quando disponível, fica na página de
 - **Atualizações:** consulta manual de releases e download do instalador,
   quando disponível; a instalação não é executada automaticamente.
 - **Terminal:** cliente de linha de comando como alternativa à interface gráfica.
-
+- **Atualização Automatica:** Funcionalidade de atualização automatica pelo tray.
+- 
 Comandos não são isolados: no modo Manual exigem confirmação e no Piloto
 automático podem executar sem confirmação individual. O modo Somente bate-papo
 ainda permite ler arquivos da pasta de trabalho.
