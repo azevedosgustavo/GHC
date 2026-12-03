@@ -1,7 +1,7 @@
 # Aplicativo GHC
 
-Consulte o [README principal](../README.md) para requisitos, instalação,
-permissões, segurança e testes.
+Consulte o [README principal](../README.md) para uma visão geral e o
+[guia do GHC](guia.md) para requisitos, instalação, permissões, segurança e testes.
 
 Execute `python -m harness --root C:\projeto` a partir desta pasta. Use
 `--cli` para o terminal, `--model <nome>` para escolher um modelo inicial,
@@ -15,7 +15,7 @@ oficial; os modelos concretos escolhidos podem depender da disponibilidade da co
 Uma habilidade padrão orienta a escolha entre Python, CMD e PowerShell.
 Código e scripts Python respeitam os mesmos modos de permissão e não são isolados.
 Habilidades padrão de PDF, Word e Excel orientam a criação de arquivos usando
-as bibliotecas de documentos do runtime; consulte os modos e limitações no README principal.
+as bibliotecas de documentos do runtime; consulte os modos e limitações no guia.
 
 As conversas e o catálogo ficam em `~/.copilot-harness/ghc.sqlite3`, as
 configurações em `~/.copilot-harness/settings.json` e o token GitHub em
@@ -24,11 +24,11 @@ definidos, têm prioridade sobre o token salvo; removê-los do ambiente pode ser
 necessário para sair dessa conta.
 
 Anexos permanentes são copiados para a pasta configurável do GHC; os originais
-não são alterados. Consulte o README principal sobre exclusão, histórico
+não são alterados. Consulte o guia sobre exclusão, histórico
 legado, conversas temporárias, formatos e limitações de documentos.
 
 O painel textual da conversa, o gerenciamento de skills locais e o download
-manual de atualizações pela bandeja também estão descritos no README principal.
+manual de atualizações pela bandeja também estão descritos no guia.
 
 As ferramentas de leitura verificam se o caminho está na pasta de trabalho.
 Essa verificação não é uma caixa de isolamento para comandos. A disponibilidade
