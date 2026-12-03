@@ -156,9 +156,14 @@ interativa: código enviado ao Python usa a entrada para o próprio código e
 scripts recebem entrada fechada. Bibliotecas adicionais além das incluídas não
 são instaladas automaticamente.
 
-O token GitHub é armazenado em texto simples no perfil do usuário, assim como
-o histórico, que inclui o conteúdo e os dados de imagens anexadas. Proteja o
-acesso a esses arquivos. Anexos e mensagens são enviados ao serviço Copilot.
+O token GitHub salvo pelo GHC é protegido pelo DPAPI do Windows e vinculado ao
+usuário local; após trocar de perfil ou restaurar dados em outro contexto,
+pode ser necessário entrar novamente. O DPAPI não protege o token contra
+código executado pelo mesmo usuário enquanto o GHC está em uso. Conversas e
+catálogo continuam no SQLite sem criptografia e incluem o conteúdo e os dados
+de imagens anexadas. Proteja o acesso ao perfil do usuário. `GITHUB_TOKEN` e
+`GH_TOKEN` são fontes externas ao armazenamento DPAPI do GHC. Anexos e mensagens
+são enviados ao serviço Copilot.
 O antigo `chats.json`, quando existe, é importado uma vez e preservado: excluir
 conversas ou anexos no GHC não remove conteúdo dessa cópia legada. Apague-a
 manualmente se não precisar dela. A exclusão no SQLite ou em disco não garante

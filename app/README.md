@@ -17,11 +17,11 @@ Código e scripts Python respeitam os mesmos modos de permissão e não são iso
 Habilidades padrão de PDF, Word e Excel orientam a criação de arquivos usando
 as bibliotecas de documentos do runtime; consulte os modos e limitações no guia.
 
-As conversas e o catálogo ficam em `~/.copilot-harness/ghc.sqlite3`, as
-configurações em `~/.copilot-harness/settings.json` e o token GitHub em
-`~/.copilot-harness/token.json`. `GITHUB_TOKEN` ou `GH_TOKEN`, quando
-definidos, têm prioridade sobre o token salvo; removê-los do ambiente pode ser
-necessário para sair dessa conta.
+As conversas, o catálogo e o token GitHub protegido pelo DPAPI do Windows ficam
+em `~/.copilot-harness/ghc.sqlite3`; as configurações ficam em
+`~/.copilot-harness/settings.json`. Um `token.json` de versões antigas é
+migrado para o banco e removido após a gravação. `GITHUB_TOKEN` ou `GH_TOKEN`,
+quando definidos, têm prioridade sobre o token salvo.
 
 Anexos permanentes são copiados para a pasta configurável do GHC; os originais
 não são alterados. Consulte o guia sobre exclusão, histórico
