@@ -26,6 +26,9 @@ class Store:
                 provider TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL,
                 metadata TEXT NOT NULL, PRIMARY KEY (provider, id)
             );
+            CREATE TABLE IF NOT EXISTS credentials (
+                name TEXT PRIMARY KEY, blob BLOB NOT NULL
+            );
         """)
         columns = {row[1] for row in self.db.execute("PRAGMA table_info(conversations)")}
         if "files" not in columns:
@@ -94,6 +97,21 @@ class Store:
     def models(self, provider):
         return [json.loads(row[0]) for row in self.db.execute(
             "SELECT metadata FROM models WHERE provider = ? ORDER BY name COLLATE NOCASE", (provider,))]
+
+    def save_github_token_blob(self, blob):
+        if not isinstance(blob, bytes) or not blob:
+            raise ValueError("Blob do token GitHub inválido.")
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO credentials (name, blob) VALUES ('github_token', ?)",
+                            (sqlite3.Binary(blob),))
+
+    def github_token_blob(self):
+        row = self.db.execute("SELECT blob FROM credentials WHERE name = 'github_token'").fetchone()
+        return bytes(row[0]) if row else None
+
+    def delete_github_token_blob(self):
+        with self.db:
+            self.db.execute("DELETE FROM credentials WHERE name = 'github_token'")
 
     def close(self):
         self.db.close()

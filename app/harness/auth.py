@@ -5,6 +5,8 @@ import time
 import urllib.request
 import urllib.error
 
+from .dpapi import DPAPIUnprotectError, protect_data, unprotect_data
+
 CLIENT_ID = "Iv1.b507a08c87ecfe98"  # public GitHub Copilot editor client id
 CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".copilot-harness")
 TOKEN_FILE = os.path.join(CONFIG_DIR, "token.json")
@@ -71,33 +73,90 @@ def device_login(out=print):
 
 
 def logout():
+    store = _open_token_store()
+    try:
+        store.delete_github_token_blob()
+    finally:
+        store.close()
+    _remove_legacy_token()
+
+
+def _open_token_store():
+    from .storage import Store
+    return Store()
+
+
+def _remove_legacy_token():
     try:
         os.remove(TOKEN_FILE)
-    except OSError:
+    except FileNotFoundError:
         pass
+
+
+def _encrypt_token(token):
+    if not isinstance(token, str) or not token:
+        raise ValueError("Token GitHub inválido.")
+    return protect_data(token.encode("utf-8"))
+
+
+def _decrypt_token(blob):
+    try:
+        token = unprotect_data(blob).decode("utf-8")
+    except UnicodeError:
+        raise DPAPIUnprotectError("O token protegido não é válido.") from None
+    if not token:
+        raise DPAPIUnprotectError("O token protegido não é válido.")
+    return token
+
+
+def _read_legacy_token():
+    try:
+        with open(TOKEN_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (UnicodeError, ValueError):
+        return None
+    token = data.get("github_token") if isinstance(data, dict) else None
+    return token if isinstance(token, str) and token else None
 
 
 def save_token(token):
-    os.makedirs(CONFIG_DIR, exist_ok=True)
-    tmp = TOKEN_FILE + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump({"github_token": token}, f)
+    blob = _encrypt_token(token)
+    store = _open_token_store()
     try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, TOKEN_FILE)
+        store.save_github_token_blob(blob)
+    finally:
+        store.close()
+    _remove_legacy_token()
 
 
 def load_github_token():
     env = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if env:
         return env
+
+    store = _open_token_store()
     try:
-        with open(TOKEN_FILE) as f:
-            return json.load(f).get("github_token")
-    except (IOError, ValueError):
-        return None
+        blob = store.github_token_blob()
+        if blob is not None:
+            try:
+                token = _decrypt_token(blob)
+            except DPAPIUnprotectError:
+                store.delete_github_token_blob()
+                _remove_legacy_token()
+                return None
+            _remove_legacy_token()
+            return token
+
+        token = _read_legacy_token()
+        if token is None:
+            return None
+        store.save_github_token_blob(_encrypt_token(token))
+        _remove_legacy_token()
+        return token
+    finally:
+        store.close()
 
 
 class CopilotSession:
