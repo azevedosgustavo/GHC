@@ -140,7 +140,12 @@ def load_github_token():
     try:
         blob = store.github_token_blob()
         if blob is not None:
-            token = _decrypt_token(blob)
+            try:
+                token = _decrypt_token(blob)
+            except DPAPIUnprotectError:
+                store.delete_github_token_blob()
+                _remove_legacy_token()
+                return None
             _remove_legacy_token()
             return token
 
