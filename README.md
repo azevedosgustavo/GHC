@@ -50,6 +50,8 @@ serviço. O instalador, quando disponível, fica na página de
   navegador, pasta de arquivos e modo de permissão.
 - **Atualizações:** consulta manual de releases e download do instalador,
   quando disponível; a instalação não é executada automaticamente.
+- **Instalador:** requer Windows Vista SP2 ou superior e oferece, a partir do
+  Windows 8.1, um runtime Python mais recente como opção experimental.
 - **Terminal:** cliente de linha de comando como alternativa à interface gráfica.
 - **Atualização Automatica:** Funcionalidade de atualização automatica pelo tray.
 - 

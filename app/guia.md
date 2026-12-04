@@ -199,6 +199,8 @@ O instalador oferece diretório (padrão `C:\GHC`), atalhos, tentativa de fixaç
 na barra de tarefas e inicialização com o Windows. A pasta escolhida precisa
 ser gravável pelo usuário; `C:\GHC` pode exigir permissões adicionais. A
 fixação automática pode não funcionar em todas as versões do Windows.
+O setup bloqueia Windows anterior ao Vista SP2. Se não conseguir identificar a
+versão do sistema, informa a falha e não instala.
 Ao instalar ou desinstalar, o instalador pode forçar o encerramento de
 processos chamados `GHC.exe`; salve o trabalho antes de continuar.
 
@@ -221,10 +223,35 @@ Na execução a partir do código-fonte, é usado o Python que iniciou o GHC,
 com as bibliotecas instaladas pelo `requirements.txt`. O autoteste verifica se
 o interpretador inicia e importa as bibliotecas de documentos.
 
+No Windows 8.1 ou superior, o setup oferece a opção desmarcada **Usar a
+última versão do Python Runtime disponível para seu sistema operacional
+(Experimental)**. Com ela ativada, o instalador baixa o Python oficial x86 e
+instala suas bibliotecas em uma área temporária; o runtime só é substituído
+após validação. Uma falha é informada e mantém o Python 3.8.10 do pacote.
+Em modo silencioso, ative a opção com `--experimental-runtime`; a opção não é
+permitida em sistemas anteriores ao Windows 8.1. Isso não altera o Python
+empacotado no GHC.exe nem o Python instalado no sistema.
+
+| Sistema | Runtime separado |
+| --- | --- |
+| Vista SP2, Windows 7 e 8 | Python 3.8.10 incluído no setup. |
+| Windows 8.1, opção experimental | Python 3.13.17 x86. |
+| Windows 10 e 11, opção experimental | Python 3.15.2 x86. |
+| Windows 8.1 ou superior, opção desmarcada | Python 3.8.10 incluído no setup. |
+
+As versões experimentais e seus SHA-256 são fixados no instalador e precisam
+ser atualizados com o projeto; não há consulta automática por novas versões.
+Sistemas sem entrada na matriz usam o fallback após aviso. O download do Python
+e do pip tem SHA-256 verificado; as bibliotecas são baixadas do PyPI por HTTPS.
+Windows Server não tem runtime experimental selecionado nesta matriz.
+O modo experimental exige rede e TLS compatíveis, pacotes binários disponíveis
+e testes no Windows de destino; não é uma certificação de compatibilidade.
+O Python 3.8 está fora de suporte e não recebe correções de segurança.
+
 O Windows precisa ter os pré-requisitos adequados à sua versão, incluindo
 componentes de runtime e TLS; o instalador não instala atualizações do sistema
 nem configura certificados ou conectividade. Na máquina de compilação,
-use Windows, Python 3.8 x86 e PyInstaller 5.13.2:
+use Windows, Python 3.8.10 x86 e PyInstaller 5.13.2:
 
 ```powershell
 py -3.8-32 -m pip install pyinstaller==5.13.2

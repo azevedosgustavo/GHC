@@ -17,6 +17,8 @@ import zipfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+import python_runtime
+
 try:
     from _build_info import VERSION
 except ImportError:
@@ -27,6 +29,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "Copilot Harness"
+SETUP_NAME = "GHC - Gihub Harness Copilot"
 EXE_NAME = "GHC.exe"
 DEFAULT_DIR = r"C:\GHC"
 MANIFEST = "install.json"
@@ -141,8 +144,10 @@ def verify_runtime(exe):
         env = os.environ.copy()
         env.pop("PYTHONHOME", None)
         env.pop("PYTHONPATH", None)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         try:
-            result = subprocess.run([exe, "--self-test", report], cwd=os.path.dirname(exe),
+            # Avoid loading the app's Python 3.8 extensions in a newer runtime.
+            result = subprocess.run([exe, "--self-test", report], cwd=temp,
                                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, creationflags=NOWIN,
                                     timeout=60, env=env)
@@ -272,8 +277,66 @@ def remove_files(dest, rel_files):
                 pass
 
 
+def save_manifest(dest, files, shortcuts, taskbar):
+    path = os.path.join(dest, MANIFEST)
+    fd, temporary = tempfile.mkstemp(prefix=".install-", dir=dest)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"version": VERSION, "files": files, "shortcuts": shortcuts,
+                       "taskbar": taskbar}, f)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+
+
+class RuntimeRecoveryError(Exception):
+    pass
+
+
+def install_experimental_runtime(dest, files, version, log):
+    runtime = os.path.join(dest, "python-runtime")
+    with tempfile.TemporaryDirectory(prefix=".ghc-runtime-", dir=dest) as temp:
+        candidate, release = python_runtime.prepare_runtime(version, temp, log)
+        new_files = []
+        for root, _, names in os.walk(candidate):
+            for name in names:
+                new_files.append(os.path.join("python-runtime", os.path.relpath(
+                    os.path.join(root, name), candidate)))
+        old_files = [f for f in files if f.split(os.sep)[0].lower() != "python-runtime"]
+        backup = os.path.join(dest, os.path.basename(temp) + "-backup")
+        os.replace(runtime, backup)
+        try:
+            os.replace(candidate, runtime)
+            verify_runtime(os.path.join(dest, EXE_NAME))
+            updated = old_files + new_files
+            save_manifest(dest, updated, [], False)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+            try:
+                if os.path.exists(runtime):
+                    os.replace(runtime, candidate)
+                os.replace(backup, runtime)
+            except OSError as e:
+                raise RuntimeRecoveryError(
+                    "Nao foi possivel restaurar o runtime original; copia preservada em %s: %s"
+                    % (backup, e)) from e
+            raise
+        try:
+            shutil.rmtree(backup)
+        except OSError as e:
+            log("Nao foi possivel remover a copia anterior em %s: %s" % (backup, e))
+        return updated, release
+
+
 def install(dest, opts, log=print, progress=lambda i, n: None):
     """opts: startmenu, desktop, taskbar, autostart (bools). Returns a list of notes."""
+    version = None
+    if IS_WIN:
+        version = python_runtime.windows_version()
+        if not python_runtime.supported_windows(version):
+            raise ValueError("O GHC requer Windows Vista SP2 ou superior.")
+        if opts.get("experimental_runtime") and version[:2] < (6, 3):
+            raise ValueError("O runtime experimental requer Windows 8.1 ou superior.")
     dest = os.path.normpath(dest)
     err = validate_dir(dest)
     if err:
@@ -291,13 +354,21 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
     os.makedirs(os.path.join(dest, "skill"), exist_ok=True)
     exe = os.path.join(dest, EXE_NAME)
 
-    with open(os.path.join(dest, MANIFEST), "w", encoding="utf-8") as f:
-        json.dump({"version": VERSION, "files": files, "shortcuts": [],
-                   "taskbar": False}, f)
+    save_manifest(dest, files, [], False)
 
     if IS_WIN:
         log("Verificando dependencias...")
         verify_runtime(exe)
+        if opts.get("experimental_runtime"):
+            try:
+                files, release = install_experimental_runtime(dest, files, version, log)
+                notes.append("Runtime Python instalado: %s (Experimental)." % release)
+            except (OSError, RuntimeError, ValueError, zipfile.BadZipFile,
+                    subprocess.SubprocessError) as e:
+                notes.append("Nao foi possivel usar o runtime experimental: %s\n"
+                             "O Python 3.8.10 incluido no setup sera utilizado." % e)
+        else:
+            notes.append("Runtime Python instalado: 3.8.10 (incluido no setup).")
 
     if getattr(sys, "frozen", False):
         shutil.copy2(sys.executable, os.path.join(dest, UNINSTALLER))
@@ -323,9 +394,7 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
         size_kb = sum(os.path.getsize(os.path.join(dest, f)) for f in files) // 1024
         register_uninstall(dest, size_kb)
 
-    with open(os.path.join(dest, MANIFEST), "w", encoding="utf-8") as f:
-        json.dump({"version": VERSION, "files": files, "shortcuts": shortcuts,
-                   "taskbar": bool(opts.get("taskbar"))}, f)
+    save_manifest(dest, files, shortcuts, bool(opts.get("taskbar")))
     return notes
 
 
@@ -373,9 +442,9 @@ def launch(dest):
 
 # --- GUI -------------------------------------------------------------
 class Wizard(tk.Tk):
-    def __init__(self, dest):
+    def __init__(self, dest, version):
         super().__init__()
-        self.title("Instalar %s %s" % (APP_NAME, VERSION))
+        self.title("Instalar %s %s" % (SETUP_NAME, VERSION))
         self.resizable(False, False)
         st = ttk.Style(self)
         if "vista" in st.theme_names():
@@ -383,7 +452,7 @@ class Wizard(tk.Tk):
         self.q = queue.Queue()
         f = ttk.Frame(self, padding=16)
         f.pack(fill="both", expand=True)
-        ttk.Label(f, text=APP_NAME, font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(f, text=SETUP_NAME, font=("Segoe UI", 16, "bold")).pack(anchor="w")
         ttk.Label(f, text="Escolha onde instalar e as opcoes desejadas.").pack(anchor="w", pady=(0, 10))
         ttk.Label(f, text="Pasta de instalacao:").pack(anchor="w")
         row = ttk.Frame(f)
@@ -403,6 +472,14 @@ class Wizard(tk.Tk):
                 ("launch", "Executar ao concluir", True)):
             self.vars[key] = tk.BooleanVar(value=default)
             c = ttk.Checkbutton(f, text=text, variable=self.vars[key])
+            c.pack(anchor="w", pady=1)
+            self.checks.append(c)
+        if version[:2] >= (6, 3):
+            self.vars["experimental_runtime"] = tk.BooleanVar(value=False)
+            c = ttk.Checkbutton(
+                f, text="Usar a ultima versao do Python Runtime disponivel\n"
+                        "para seu sistema operacional (Experimental)",
+                variable=self.vars["experimental_runtime"])
             c.pack(anchor="w", pady=1)
             self.checks.append(c)
         self.bar = ttk.Progressbar(f, length=400)
@@ -495,6 +572,8 @@ def main(argv=None):
     p.add_argument("--desktop", action="store_true")
     p.add_argument("--taskbar", action="store_true")
     p.add_argument("--autostart", action="store_true")
+    p.add_argument("--experimental-runtime", action="store_true",
+                   help="(silent) usar runtime Python experimental no Windows 8.1 ou superior")
     p.add_argument("--launch", action="store_true", help="(silent) executar ao concluir")
     a = p.parse_args(argv)
 
@@ -520,8 +599,19 @@ def main(argv=None):
         else:
             run_uninstall_gui(dest)
         return 0
+    try:
+        version = python_runtime.windows_version()
+        if not python_runtime.supported_windows(version):
+            raise ValueError("O GHC requer Windows Vista SP2 ou superior.")
+    except (OSError, RuntimeError, ValueError) as e:
+        if a.silent:
+            print("Erro: %s" % e, file=sys.stderr)
+        else:
+            messagebox.showerror(APP_NAME, str(e))
+        return 1
     if a.silent:
-        opts = {k: getattr(a, k) for k in ("startmenu", "desktop", "taskbar", "autostart")}
+        opts = {k: getattr(a, k) for k in ("startmenu", "desktop", "taskbar", "autostart",
+                                          "experimental_runtime")}
         try:
             for note in install(a.dir, opts):
                 print(note)
@@ -531,7 +621,7 @@ def main(argv=None):
         if a.launch:
             launch(a.dir)
         return 0
-    Wizard(a.dir).mainloop()
+    Wizard(a.dir, version).mainloop()
     return 0
 
 
