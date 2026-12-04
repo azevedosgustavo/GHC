@@ -5,10 +5,12 @@ import unittest
 import zipfile
 import subprocess
 import importlib.util
+import io
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "installer"))
 import installer as ins
+import python_runtime as runtime
 
 
 def load_build():
@@ -37,6 +39,119 @@ class InstallerTest(unittest.TestCase):
         self.assertIsNotNone(ins.validate_dir(os.path.abspath(os.sep)))
         self.assertIsNone(ins.validate_dir(os.path.join(self.tmp, "novo")))
         self.assertIsNotNone(ins.validate_dir(self.tmp))  # non-empty, no manifest
+
+    def test_windows_version_and_runtime_selection(self):
+        for version in ((5, 1, 2600, 3, 1), (6, 0, 6000, 0, 1), (6, 0, 6001, 1, 1)):
+            self.assertFalse(runtime.supported_windows(version))
+        for version in ((6, 0, 6002, 2, 1), (6, 1, 7601, 1, 1), (6, 2, 9200, 0, 1),
+                        (6, 3, 9600, 0, 1), (10, 0, 19045, 0, 1), (10, 0, 22631, 0, 1)):
+            self.assertTrue(runtime.supported_windows(version))
+        self.assertIsNone(runtime.runtime_for_windows((6, 2, 9200, 0, 1)))
+        self.assertEqual(runtime.runtime_for_windows((6, 3, 9600, 0, 1))[0], "3.13.17")
+        self.assertEqual(runtime.runtime_for_windows((10, 0, 22631, 0, 1))[0], "3.15.2")
+        self.assertIsNone(runtime.runtime_for_windows((10, 0, 17763, 0, 3)))
+        self.assertIsNone(runtime.runtime_for_windows((11, 0, 1, 0, 1)))
+
+    def test_incompatible_windows_is_blocked_before_installation(self):
+        dest = os.path.join(self.tmp, "GHC")
+        with mock.patch.object(ins, "IS_WIN", True), \
+                mock.patch.object(runtime, "windows_version", return_value=(6, 0, 6001, 1, 1)), \
+                mock.patch.object(ins, "extract_payload") as extract:
+            with self.assertRaisesRegex(ValueError, "Vista SP2"):
+                ins.install(dest, {})
+        extract.assert_not_called()
+        self.assertFalse(os.path.exists(dest))
+
+    def test_silent_setup_reports_unknown_windows(self):
+        with mock.patch.object(runtime, "windows_version", side_effect=RuntimeError("versao desconhecida")), \
+                mock.patch.object(ins, "install") as install, \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as error:
+            self.assertEqual(ins.main(["--silent", "--dir", self.tmp]), 1)
+        self.assertIn("versao desconhecida", error.getvalue())
+        install.assert_not_called()
+
+    def test_experimental_runtime_is_rejected_before_windows_81(self):
+        dest = os.path.join(self.tmp, "GHC")
+        with mock.patch.object(ins, "IS_WIN", True), \
+                mock.patch.object(runtime, "windows_version", return_value=(6, 2, 9200, 0, 1)):
+            with self.assertRaisesRegex(ValueError, "Windows 8.1"):
+                ins.install(dest, {"experimental_runtime": True})
+        self.assertFalse(os.path.exists(dest))
+
+    def test_experimental_runtime_activation_and_failure_preserve_manifest(self):
+        with zipfile.ZipFile(self.zip, "a") as z:
+            z.writestr("python-runtime/python.exe", "fallback")
+        version = (10, 0, 19045, 0, 1)
+
+        def prepare(_version, temp, _log):
+            candidate = os.path.join(temp, "python-runtime")
+            os.makedirs(candidate)
+            with open(os.path.join(candidate, "python.exe"), "w") as f:
+                f.write("experimental")
+            with open(os.path.join(candidate, "extra.dll"), "w") as f:
+                f.write("dependency")
+            return candidate, "3.15.2"
+
+        for failed in (False, True):
+            dest = os.path.join(self.tmp, "failed" if failed else "success")
+            checks = [None, RuntimeError("runtime invalido")] if failed else [None, None]
+            with mock.patch.object(ins, "IS_WIN", True), \
+                    mock.patch.object(runtime, "windows_version", return_value=version), \
+                    mock.patch.object(runtime, "prepare_runtime", side_effect=prepare), \
+                    mock.patch.object(ins, "verify_runtime", side_effect=checks), \
+                    mock.patch.object(ins, "app_running", return_value=False), \
+                    mock.patch.object(ins, "set_autostart"), \
+                    mock.patch.object(ins, "register_uninstall"):
+                notes = ins.install(dest, {"experimental_runtime": True}, log=lambda s: None)
+            with open(os.path.join(dest, "python-runtime", "python.exe")) as f:
+                self.assertEqual(f.read(), "fallback" if failed else "experimental")
+            files = ins.load_manifest(dest)["files"]
+            self.assertEqual(os.path.join("python-runtime", "extra.dll") in files, not failed)
+            self.assertIn("3.8.10" if failed else "3.15.2", " ".join(notes))
+            self.assertFalse(any(name.endswith("-backup") for name in os.listdir(dest)))
+
+    def test_runtime_archive_rejects_traversal(self):
+        archive = os.path.join(self.tmp, "runtime.zip")
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("../outside", "invalid")
+        with self.assertRaisesRegex(ValueError, "invalido"):
+            runtime.extract_runtime(archive, os.path.join(self.tmp, "runtime"))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "outside")))
+
+    def test_download_rejects_incorrect_checksum(self):
+        with mock.patch.object(runtime.urllib.request, "urlopen", return_value=io.BytesIO(b"corrupted")):
+            with self.assertRaisesRegex(ValueError, "Integridade"):
+                runtime.download("https://example.invalid/python.zip",
+                                 os.path.join(self.tmp, "download"), "0" * 64)
+
+    def test_failed_runtime_recovery_preserves_original_backup(self):
+        dest = os.path.join(self.tmp, "GHC")
+        original = os.path.join(dest, "python-runtime")
+        os.makedirs(original)
+        with open(os.path.join(original, "python.exe"), "w") as f:
+            f.write("original")
+
+        def prepare(_version, temp, _log):
+            candidate = os.path.join(temp, "python-runtime")
+            os.makedirs(candidate)
+            return candidate, "3.15.2"
+
+        replace = os.replace
+
+        def fail_restore(src, dst):
+            if src.endswith("-backup"):
+                raise OSError("arquivo em uso")
+            return replace(src, dst)
+
+        with mock.patch.object(runtime, "prepare_runtime", side_effect=prepare), \
+                mock.patch.object(ins, "verify_runtime", side_effect=RuntimeError("falhou")), \
+                mock.patch.object(ins.os, "replace", side_effect=fail_restore):
+            with self.assertRaisesRegex(ins.RuntimeRecoveryError, "copia preservada"):
+                ins.install_experimental_runtime(dest, [], (10, 0, 19045, 0, 1), lambda s: None)
+        backups = [name for name in os.listdir(dest) if name.endswith("-backup")]
+        self.assertEqual(len(backups), 1)
+        with open(os.path.join(dest, backups[0], "python.exe")) as f:
+            self.assertEqual(f.read(), "original")
 
     def test_published_setups_preserve_existing_files_even_on_timestamp_collision(self):
         build = load_build()
@@ -93,6 +208,7 @@ class InstallerTest(unittest.TestCase):
                 f.write(b"stub")
 
         with mock.patch.object(sys, "argv", ["build.py", "--app", app, "--output-dir", self.tmp]), \
+                mock.patch.object(build, "validate_build_python"), \
                 mock.patch.object(build, "pyi", side_effect=fake_pyi), \
                 mock.patch.object(build, "copy_python_runtime"):
             build.main()

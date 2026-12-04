@@ -1,4 +1,4 @@
-"""Builds a versioned setup in dist. Run on Windows with Python 3.8 x86 and PyInstaller 5.13.2.
+"""Builds a versioned setup in dist. Run on Windows with Python 3.8.10 x86 and PyInstaller 5.13.2.
 
     py -3.8-32 -m pip install pyinstaller==5.13.2
     py -3.8-32 build.py [--app ..\\app]
@@ -12,6 +12,7 @@ import importlib.metadata
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,11 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNTIME_PACKAGES = ("pypdf", "python-docx", "openpyxl", "reportlab", "Pillow", "chardet",
                     "lxml", "et-xmlfile", "typing-extensions")
+
+
+def validate_build_python():
+    if sys.version_info[:3] != (3, 8, 10) or struct.calcsize("P") != 4:
+        raise RuntimeError("O setup deve ser compilado com Python 3.8.10 de 32 bits.")
 
 
 def pyi(*args):
@@ -84,6 +90,7 @@ def main():
     p.add_argument("--icon", help="optional .ico for GHC.exe and the installer")
     p.add_argument("--output-dir", default=HERE, help="directory for build and dist outputs")
     a = p.parse_args()
+    validate_build_python()
     app = os.path.abspath(a.app)
     output = os.path.abspath(a.output_dir)
     build_root, dist = os.path.join(output, "build"), os.path.join(output, "dist")
