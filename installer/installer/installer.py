@@ -29,6 +29,7 @@ if IS_WIN:
     import winreg
 
 APP_NAME = "Copilot Harness"
+SETUP_NAME = "GHC - Gihub Harness Copilot"
 EXE_NAME = "GHC.exe"
 DEFAULT_DIR = r"C:\GHC"
 MANIFEST = "install.json"
@@ -443,7 +444,7 @@ def launch(dest):
 class Wizard(tk.Tk):
     def __init__(self, dest, version):
         super().__init__()
-        self.title("Instalar %s %s" % (APP_NAME, VERSION))
+        self.title("Instalar %s %s" % (SETUP_NAME, VERSION))
         self.resizable(False, False)
         st = ttk.Style(self)
         if "vista" in st.theme_names():
@@ -451,7 +452,7 @@ class Wizard(tk.Tk):
         self.q = queue.Queue()
         f = ttk.Frame(self, padding=16)
         f.pack(fill="both", expand=True)
-        ttk.Label(f, text=APP_NAME, font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(f, text=SETUP_NAME, font=("Segoe UI", 16, "bold")).pack(anchor="w")
         ttk.Label(f, text="Escolha onde instalar e as opcoes desejadas.").pack(anchor="w", pady=(0, 10))
         ttk.Label(f, text="Pasta de instalacao:").pack(anchor="w")
         row = ttk.Frame(f)

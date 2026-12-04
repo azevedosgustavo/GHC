@@ -40,6 +40,25 @@ class InstallerTest(unittest.TestCase):
         self.assertIsNone(ins.validate_dir(os.path.join(self.tmp, "novo")))
         self.assertIsNotNone(ins.validate_dir(self.tmp))  # non-empty, no manifest
 
+    def test_setup_displays_requested_name(self):
+        with mock.patch.object(ins.tk.Tk, "__init__", return_value=None), \
+                mock.patch.object(ins.tk.Tk, "title") as title, \
+                mock.patch.object(ins.tk.Tk, "resizable"), \
+                mock.patch.object(ins.tk.Tk, "after"), \
+                mock.patch.object(ins.ttk, "Style"), \
+                mock.patch.object(ins.ttk, "Frame"), \
+                mock.patch.object(ins.ttk, "Label") as label, \
+                mock.patch.object(ins.ttk, "Entry"), \
+                mock.patch.object(ins.ttk, "Button"), \
+                mock.patch.object(ins.ttk, "Checkbutton"), \
+                mock.patch.object(ins.ttk, "Progressbar"), \
+                mock.patch.object(ins.tk, "StringVar"), \
+                mock.patch.object(ins.tk, "BooleanVar"):
+            ins.Wizard(self.tmp, (10, 0, 22631, 0, 1))
+        title.assert_called_once_with("Instalar GHC - Gihub Harness Copilot %s" % ins.VERSION)
+        self.assertTrue(any(call.kwargs.get("text") == "GHC - Gihub Harness Copilot"
+                            for call in label.call_args_list))
+
     def test_windows_version_and_runtime_selection(self):
         for version in ((5, 1, 2600, 3, 1), (6, 0, 6000, 0, 1), (6, 0, 6001, 1, 1)):
             self.assertFalse(runtime.supported_windows(version))

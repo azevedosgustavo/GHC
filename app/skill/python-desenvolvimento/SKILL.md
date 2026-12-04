@@ -1,15 +1,32 @@
 ---
 name: python-desenvolvimento
-description: Desenvolvimento, empacotamento e instalação de aplicações Python para Windows, com foco em Windows 7 de 32 bits.
+description: Desenvolvimento, empacotamento e instalação de aplicações Python para Windows, inclusive Windows 7 de 32 bits.
 ---
 
-# Desenvolvimento Python para Windows 7
+# Desenvolvimento Python para Windows
 
 Use estas orientações quando a tarefa envolver Python, dependências ou executáveis
-para Windows 7. Identifique primeiro a versão e a arquitetura do Windows de
+para Windows. Identifique primeiro a versão e a arquitetura do Windows de
 destino, os requisitos da aplicação e as permissões disponíveis. Observe as
 permissões do GHC; antes de instalar software ou alterar o sistema, obtenha
 autorização explícita do usuário.
+
+## Entrega do desenvolvimento
+
+- Quando o usuário pedir o desenvolvimento de uma aplicação Python para
+  Windows, considere como entrega padrão o programa compilado e funcional,
+  além do código-fonte, salvo se ele solicitar apenas código ou outro formato.
+- Compile para o sistema e arquitetura de destino, teste as funcionalidades e,
+  para interfaces gráficas, valide também a abertura e a interação visual quando
+  possível. Informe o executável gerado e o que não pôde ser validado; um build
+  concluído, sozinho, não comprova que o programa funciona.
+- Se não houver um Python local adequado, identifique o Windows atual, incluindo
+  versão, arquitetura e service pack ou atualização relevante. Confira em
+  fontes oficiais a versão estável do Python compatível com esse sistema e com
+  o alvo do programa; não suponha que o Python mais recente seja compatível.
+  Informe a versão, arquitetura e origem propostas e peça autorização explícita
+  antes de baixar ou instalar software. Se o usuário não autorizar ou não houver
+  uma versão adequada, relate o bloqueio sem afirmar que a entrega foi concluída.
 
 ## Compatibilidade e segurança
 
