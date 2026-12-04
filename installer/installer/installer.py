@@ -145,7 +145,8 @@ def verify_runtime(exe):
         env.pop("PYTHONPATH", None)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         try:
-            result = subprocess.run([exe, "--self-test", report], cwd=os.path.dirname(exe),
+            # Avoid loading the app's Python 3.8 extensions in a newer runtime.
+            result = subprocess.run([exe, "--self-test", report], cwd=temp,
                                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, creationflags=NOWIN,
                                     timeout=60, env=env)

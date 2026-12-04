@@ -261,6 +261,7 @@ class InstallerTest(unittest.TestCase):
         def run_success(args, **kwargs):
             self.assertNotIn("PYTHONHOME", kwargs["env"])
             self.assertNotIn("PYTHONPATH", kwargs["env"])
+            self.assertEqual(kwargs["cwd"], os.path.dirname(args[2]))
             with open(args[2], "w", encoding="utf-8") as f:
                 f.write("OK")
             return subprocess.CompletedProcess(args, 0)
