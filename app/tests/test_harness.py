@@ -1246,6 +1246,20 @@ class PreferencesTest(unittest.TestCase):
 
 
 class CanvasAndSkillsTest(unittest.TestCase):
+    def test_installed_apps_skill_is_discovered_without_treating_inventory_as_a_skill(self):
+        directory = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "skill"))
+        catalog = skills.collect_skills([], directory)
+        matches = [(identifier, item) for identifier, item in catalog.items()
+                   if item["name"] == "sys-installed-apps"]
+        self.assertEqual(len(matches), 1)
+        identifier, item = matches[0]
+        instructions = skills.load_skill(catalog, json.dumps({"id": identifier}))
+        self.assertIn("Read the `inventory.md` file", instructions)
+        self.assertNotIn("inventory.md", [entry["name"] for entry in catalog.values()])
+        inventory = os.path.join(os.path.dirname(item["path"]), "inventory.md")
+        with open(inventory, "rb") as f:
+            self.assertEqual(f.readline().strip(), skills.SKILL_DATA_MARKER)
+
     def test_automatic_skill_path_boundary(self):
         with tempfile.TemporaryDirectory() as d:
             directory = os.path.join(d, "skill")
@@ -1435,7 +1449,40 @@ class AgentPermissionsTest(unittest.TestCase):
             self.assertTrue(run_agent(client, messages, ".", mode="chat"))
             command.assert_not_called()
         self.assertIn("bloqueada", messages[1]["content"])
+        self.assertIn("ferramentas nem a permissão necessárias", messages[2]["content"])
+        self.assertIn("Mude para Manual ou Piloto automático", messages[2]["content"])
+        self.assertEqual(client.complete.call_count, 1)
         self.assertNotIn("run_cmd", [s["function"]["name"] for s in client.complete.call_args_list[0].args[1]])
+
+    def test_chat_mode_instruction_is_ephemeral_and_disallows_workarounds(self):
+        client = mock.Mock()
+        client.complete.return_value = {"role": "assistant", "content": "resposta textual"}
+        messages = [{"role": "system", "content": "instruções pessoais"},
+                    {"role": "user", "content": "Crie um ZIP na Área de Trabalho."}]
+        original = list(messages)
+        self.assertTrue(run_agent(client, messages, ".", mode="chat"))
+        request_messages = client.complete.call_args.args[0]
+        self.assertEqual(request_messages[0]["role"], "system")
+        self.assertEqual(request_messages[1]["role"], "system")
+        self.assertIn("não chame ferramenta alguma", request_messages[1]["content"])
+        self.assertIn("Não ofereça comandos, passos manuais ou alternativas", request_messages[1]["content"])
+        self.assertEqual(messages[:2], original)
+        self.assertNotIn("Somente bate-papo", messages[0]["content"])
+
+    def test_chat_out_of_workspace_read_returns_brief_mode_response_without_tool_trace(self):
+        client = mock.Mock()
+        client.complete.return_value = {"role": "assistant", "content": None, "tool_calls": [
+            {"id": "1", "function": {"name": "list_dir", "arguments": '{"path":".."}'}}]}
+        on_tool = mock.Mock()
+        on_text = mock.Mock()
+        with tempfile.TemporaryDirectory() as root:
+            self.assertTrue(run_agent(client, [], root, mode="chat", on_tool=on_tool, on_text=on_text))
+        self.assertEqual(client.complete.call_count, 1)
+        on_tool.assert_not_called()
+        on_text.assert_called_once_with(
+            "No momento, o modo Somente bate-papo não disponibiliza as ferramentas nem a permissão "
+            "necessárias para realizar essa ação na máquina. "
+            "Mude para Manual ou Piloto automático e me peça novamente.")
 
     def test_manual_requires_approval_and_auto_runs(self):
         for mode, decision, expected in (("manual", False, False), ("manual", True, True),

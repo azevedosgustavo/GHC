@@ -1,18 +1,23 @@
-"""GHC installer / uninstaller (Tkinter, stdlib only; Python 3.8, Windows 7+).
+"""GHC installer / uninstaller (Tkinter, stdlib only; Python 3.8, Windows Vista SP2+).
 
 Per-user install: no administrator rights needed (shortcuts and the Run key are per-user).
 The same exe is copied to <dir>\\uninstall.exe and run with --uninstall to remove everything.
 """
 import argparse
 import ctypes
+import http.client
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
+import urllib.error
+import urllib.request
 import zipfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -38,6 +43,13 @@ LNK_NAME = APP_NAME + ".lnk"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = "GHC"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\GHC"
+UNINSTALL_ROOT = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+INVENTORY_RELATIVE = os.path.join("skill", "sys-installed-apps", "inventory.md")
+SKILL_DATA_MARKER = "<!-- GHC-SKILL-DATA -->"
+INVENTORY_TEMPLATE_MARKER = "<!-- GHC-INVENTORY-TEMPLATE -->"
+RELEASE_API = "https://api.github.com/repos/azevedosgustavo/GHC/releases/tags/%s"
+MAX_RELEASE_BYTES = 2 * 1024 * 1024
+RELEASE_TIMEOUT = 5
 NOWIN = 0x08000000 if IS_WIN else 0  # CREATE_NO_WINDOW
 DETACHED = 0x00000008 if IS_WIN else 0
 CSIDL_PROGRAMS, CSIDL_DESKTOP = 0x02, 0x10
@@ -161,6 +173,169 @@ def verify_runtime(exe):
         if result.returncode != 0 or details != "OK":
             raise RuntimeError("Falha na verificacao das dependencias (codigo %s): %s" %
                                (result.returncode, details))
+
+
+def release_changelog(version):
+    """Returns release notes when reachable; an unavailable changelog is optional."""
+    if not isinstance(version, str) or not re.fullmatch(r"v?\d+\.\d+\.\d+", version):
+        return None
+    tag = version if version.startswith("v") else "v" + version
+    request = urllib.request.Request(
+        RELEASE_API % tag,
+        headers={"User-Agent": "GHC-Setup", "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(request, timeout=RELEASE_TIMEOUT) as response:
+            data = response.read(MAX_RELEASE_BYTES + 1)
+        if len(data) > MAX_RELEASE_BYTES:
+            return None
+        release = json.loads(data.decode("utf-8"))
+    except (http.client.HTTPException, OSError, UnicodeError, ValueError):
+        return None
+    if not isinstance(release, dict) or release.get("tag_name") != tag:
+        return None
+    body = release.get("body")
+    if not isinstance(body, str):
+        return None
+    return body.strip() or None
+
+
+def completion_message(updated, notes, changelog):
+    if updated:
+        if not changelog:
+            return "GHC foi atualizado."
+        text = "GHC foi atualizado.\n\nNotas da versão:\n\n" + changelog
+        if notes:
+            text += "\n\n" + "\n".join(notes)
+        return text
+    text = "Instalacao concluida."
+    if notes:
+        text += "\n\n" + "\n".join(notes)
+    return text
+
+
+def _registry_text(key, name, default=""):
+    try:
+        value = winreg.QueryValueEx(key, name)[0]
+    except OSError:
+        return default
+    if isinstance(value, str):
+        return value.strip() or default
+    if isinstance(value, (int, float)):
+        return str(value)
+    return default
+
+
+def _application_path(key):
+    location = _registry_text(key, "InstallLocation")
+    if location:
+        return os.path.expandvars(location)
+    icon = _registry_text(key, "DisplayIcon")
+    if icon:
+        if icon.startswith('"') and '"' in icon[1:]:
+            icon = icon[1:icon.find('"', 1)]
+        else:
+            match = re.match(r"^(.*?\.exe)(?:,\s*-?\d+)?$", icon, re.IGNORECASE)
+            if match:
+                icon = match.group(1)
+        return os.path.expandvars(icon)
+    return "Not provided by registry"
+
+
+def _excluded_application(name, key):
+    release_type = _registry_text(key, "ReleaseType")
+    if _registry_text(key, "SystemComponent") in ("1", "True", "true"):
+        return True
+    excluded = re.compile(
+        r"\b(redistributable|hotfix|security update|update rollup|service pack|"
+        r"driver(?: package)?|kb\d+)\b", re.IGNORECASE)
+    return bool(excluded.search(name) or excluded.search(release_type))
+
+
+def installed_applications():
+    if not IS_WIN:
+        return []
+    applications = {}
+    views = [winreg.KEY_READ]
+    wow64 = getattr(winreg, "KEY_WOW64_64KEY", 0)
+    if wow64:
+        views.append(winreg.KEY_READ | wow64)
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for access in views:
+            try:
+                root = winreg.OpenKey(hive, UNINSTALL_ROOT, 0, access)
+            except OSError:
+                continue
+            with root:
+                index = 0
+                while True:
+                    try:
+                        subkey = winreg.EnumKey(root, index)
+                    except OSError:
+                        break
+                    index += 1
+                    try:
+                        key = winreg.OpenKey(root, subkey, 0, winreg.KEY_READ)
+                    except OSError:
+                        continue
+                    with key:
+                        name = _registry_text(key, "DisplayName")
+                        if not name or _excluded_application(name, key):
+                            continue
+                        version = _registry_text(key, "DisplayVersion", "Unknown")
+                        path = _application_path(key)
+                    identity = (name.casefold(), version.casefold(), os.path.normcase(path))
+                    applications[identity] = {"name": name, "version": version, "path": path}
+    return sorted(applications.values(), key=lambda item: item["name"].casefold())
+
+
+def _inventory_cell(value):
+    return str(value).replace("\r", " ").replace("\n", " ").replace("|", r"\|")
+
+
+def _inventory_contents(applications):
+    lines = [
+        SKILL_DATA_MARKER,
+        "",
+        "# Installed applications inventory",
+        "",
+        "Generated by GHC setup. Entries are data and may become outdated.",
+        "The `sys-installed-apps` skill may maintain this file.",
+        "",
+        "Generated: " + time.strftime("%Y-%m-%d %H:%M:%S"),
+        "",
+        "| Name | Version | Path | Last used |",
+        "| --- | --- | --- | --- |",
+    ]
+    if applications:
+        for app in applications:
+            lines.append("| %s | %s | %s | %s |" %
+                         (tuple(_inventory_cell(app[key]) for key in ("name", "version", "path")) +
+                          ("Not recorded",)))
+    else:
+        lines.append("| No installed applications found | Unknown | Not provided by registry | Not recorded |")
+    return "\n".join(lines) + "\n"
+
+
+def create_initial_inventory(dest):
+    directory = os.path.join(dest, "skill", "sys-installed-apps")
+    path = os.path.join(dest, INVENTORY_RELATIVE)
+    os.makedirs(directory, exist_ok=True)
+    if os.path.isfile(path):
+        with open(path, "rb") as existing:
+            data_marker = existing.readline().decode("ascii", "ignore").strip()
+            template_marker = existing.readline().decode("ascii", "ignore").strip()
+            if data_marker != SKILL_DATA_MARKER or template_marker != INVENTORY_TEMPLATE_MARKER:
+                return False
+    contents = _inventory_contents(installed_applications())
+    fd, temporary = tempfile.mkstemp(prefix=".inventory-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as output:
+            output.write(contents)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+    return True
 
 
 # --- Windows integration ---------------------------------------------
@@ -395,6 +570,10 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
         register_uninstall(dest, size_kb)
 
     save_manifest(dest, files, shortcuts, bool(opts.get("taskbar")))
+    try:
+        create_initial_inventory(dest)
+    except OSError as e:
+        notes.append("Nao foi possivel criar o inventario inicial de aplicativos: %s" % e)
     return notes
 
 
@@ -516,11 +695,36 @@ class Wizard(tk.Tk):
 
     def _work(self):
         try:
+            updated = load_manifest(self.dest) is not None
             notes = install(self.dest, self.opts, log=lambda s: self.q.put(("log", s)),
                             progress=lambda i, n: self.q.put(("pct", 100.0 * i / n)))
-            self.q.put(("done", notes))
+            changelog = release_changelog(VERSION) if updated else None
+            self.q.put(("done", notes, changelog, updated))
         except Exception as e:
             self.q.put(("error", str(e)))
+
+    def _show_changelog(self, text):
+        window = tk.Toplevel(self)
+        window.title("GHC foi atualizado")
+        window.geometry("760x520")
+        window.transient(self)
+        window.columnconfigure(0, weight=1)
+        window.rowconfigure(0, weight=1)
+        content = ttk.Frame(window, padding=12)
+        content.grid(row=0, column=0, sticky="nsew")
+        content.columnconfigure(0, weight=1)
+        content.rowconfigure(0, weight=1)
+        body = tk.Text(content, wrap="word", width=80, height=24)
+        scrollbar = ttk.Scrollbar(content, orient="vertical", command=body.yview)
+        body.configure(yscrollcommand=scrollbar.set)
+        body.insert("1.0", text)
+        body.configure(state="disabled")
+        body.grid(row=0, column=0, sticky="nsew")
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        ttk.Button(content, text="Fechar", command=window.destroy).grid(
+            row=1, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        window.grab_set()
+        self.wait_window(window)
 
     def _poll(self):
         try:
@@ -535,10 +739,11 @@ class Wizard(tk.Tk):
                     for w in [self.go, self.browse, self.dir_entry] + self.checks:
                         w.state(["!disabled"])
                 elif ev[0] == "done":
-                    text = "Instalacao concluida."
-                    if ev[1]:
-                        text += "\n\n" + "\n".join(ev[1])
-                    messagebox.showinfo(APP_NAME, text)
+                    text = completion_message(ev[3], ev[1], ev[2])
+                    if ev[3] and ev[2]:
+                        self._show_changelog(text)
+                    else:
+                        messagebox.showinfo(APP_NAME, text)
                     if self.opts.get("launch"):
                         launch(self.dest)
                     self.destroy()

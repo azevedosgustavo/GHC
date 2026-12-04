@@ -7,6 +7,7 @@ import re
 import yaml
 
 MAX_SKILL_BYTES = 100 * 1024
+SKILL_DATA_MARKER = b"<!-- GHC-SKILL-DATA -->"
 MAX_CONFIG_CHARS = 4000
 MAX_DESCRIPTION_CHARS = 512
 LOAD_SKILL_SCHEMA = {
@@ -81,7 +82,14 @@ def _automatic_paths(directory):
         for name in sorted(files):
             if not name.lower().endswith(".md"):
                 continue
-            paths.append(os.path.join(root, name))
+            path = os.path.join(root, name)
+            try:
+                with open(path, "rb") as f:
+                    is_data = f.readline(128).strip() == SKILL_DATA_MARKER
+            except OSError:
+                is_data = False
+            if not is_data:
+                paths.append(path)
     return paths
 
 

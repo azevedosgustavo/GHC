@@ -6,6 +6,9 @@ import zipfile
 import subprocess
 import importlib.util
 import io
+import http.client
+import json
+import urllib.error
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "installer"))
@@ -196,10 +199,138 @@ class InstallerTest(unittest.TestCase):
             ins.install(dest, {}, log=lambda s: None)
             self.assertTrue(os.path.isfile(os.path.join(dest, "lib", "a.txt")))
             self.assertTrue(os.path.isdir(os.path.join(dest, "skill")))
+            inventory = os.path.join(dest, ins.INVENTORY_RELATIVE)
+            self.assertTrue(os.path.isfile(inventory))
+            with open(inventory, encoding="utf-8") as f:
+                self.assertIn("| Name | Version | Path | Last used |", f.read())
             self.assertIsNone(ins.validate_dir(dest))  # reinstall over existing is allowed
             ins.install(dest, {}, log=lambda s: None)
             ins.uninstall(dest, False, log=lambda s: None)
-            self.assertFalse(os.path.exists(dest))
+            self.assertFalse(os.path.exists(os.path.join(dest, "GHC.exe")))
+            self.assertTrue(os.path.isfile(inventory))
+
+    def test_inventory_collects_user_and_system_apps_and_filters_components(self):
+        registry = {
+            "HKCU": {
+                "Example": {"DisplayName": "Example Tool", "DisplayVersion": "2.4",
+                            "InstallLocation": r"C:\Tools\Example"},
+                "Runtime": {"DisplayName": "Visual C++ Redistributable"},
+                "Hidden": {"DisplayName": "Hidden Component", "SystemComponent": 1},
+            },
+            "HKLM": {
+                "Driver": {"DisplayName": "Example Graphics Driver"},
+                "Hotfix": {"DisplayName": "Security update KB123456"},
+                "SystemApp": {"DisplayName": "System Utility", "DisplayVersion": "1.0",
+                              "DisplayIcon": r'"C:\Apps\System Utility\app.exe",0'},
+            },
+        }
+
+        class Key:
+            def __init__(self, hive=None, subkeys=None, values=None):
+                self.hive = hive
+                self.subkeys = subkeys or []
+                self.values = values or {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        def open_key(parent, path, *_args):
+            if parent in registry and path == ins.UNINSTALL_ROOT:
+                return Key(hive=parent, subkeys=list(registry[parent]))
+            if isinstance(parent, Key) and path in registry[parent.hive]:
+                return Key(hive=parent.hive, values=registry[parent.hive][path])
+            raise OSError("registry key not found")
+
+        def enum_key(key, index):
+            try:
+                return key.subkeys[index]
+            except IndexError:
+                raise OSError("no more keys")
+
+        def query_value(key, name):
+            if name not in key.values:
+                raise OSError("value not found")
+            return key.values[name], 1
+
+        fake_registry = mock.Mock(
+            HKEY_CURRENT_USER="HKCU", HKEY_LOCAL_MACHINE="HKLM",
+            KEY_READ=0x20019, KEY_WOW64_64KEY=0x100,
+            OpenKey=mock.Mock(side_effect=open_key),
+            EnumKey=mock.Mock(side_effect=enum_key),
+            QueryValueEx=mock.Mock(side_effect=query_value))
+        with mock.patch.object(ins, "IS_WIN", True), \
+                mock.patch.object(ins, "winreg", fake_registry, create=True):
+            apps = ins.installed_applications()
+        self.assertEqual([app["name"] for app in apps], ["Example Tool", "System Utility"])
+        self.assertEqual(apps[0]["version"], "2.4")
+        self.assertEqual(apps[0]["path"], r"C:\Tools\Example")
+        self.assertEqual(apps[1]["path"], r"C:\Apps\System Utility\app.exe")
+
+    def test_inventory_replaces_only_the_packaged_template(self):
+        directory = os.path.join(self.tmp, "GHC", "skill", "sys-installed-apps")
+        os.makedirs(directory)
+        path = os.path.join(directory, "inventory.md")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(ins.SKILL_DATA_MARKER + "\n" + ins.INVENTORY_TEMPLATE_MARKER + "\n")
+        apps = [{"name": "Example | Tool", "version": "1.0", "path": r"C:\Tools\Example"}]
+        with mock.patch.object(ins, "installed_applications", return_value=apps):
+            self.assertTrue(ins.create_initial_inventory(os.path.join(self.tmp, "GHC")))
+            with open(path, encoding="utf-8") as f:
+                contents = f.read()
+            self.assertIn(r"Example \| Tool", contents)
+            self.assertIn(r"C:\Tools\Example", contents)
+            self.assertIn("| Last used |", contents)
+            self.assertFalse(ins.create_initial_inventory(os.path.join(self.tmp, "GHC")))
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(f.read(), contents)
+
+    def test_release_changelog_returns_matching_notes_and_treats_failures_as_optional(self):
+        release = {"tag_name": "v1.2.3", "body": "Release notes"}
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(release).encode("utf-8")
+        with mock.patch.object(ins.urllib.request, "urlopen", return_value=response) as urlopen:
+            self.assertEqual(ins.release_changelog("1.2.3"), "Release notes")
+        request = urlopen.call_args.args[0]
+        self.assertIn("/releases/tags/v1.2.3", request.full_url)
+        self.assertEqual(urlopen.call_args.kwargs["timeout"], ins.RELEASE_TIMEOUT)
+
+        for failure in (urllib.error.URLError("offline"), TimeoutError("blocked"),
+                        urllib.error.HTTPError("https://api.github.com", 403, "blocked", {}, None),
+                        http.client.RemoteDisconnected("connection closed")):
+            with self.subTest(failure=type(failure).__name__), \
+                    mock.patch.object(ins.urllib.request, "urlopen", side_effect=failure):
+                self.assertIsNone(ins.release_changelog("1.2.3"))
+
+        for body in (b"not json", json.dumps({"tag_name": "v2.0.0", "body": "wrong release"}).encode(),
+                     json.dumps({"tag_name": "v1.2.3", "body": ""}).encode(),
+                     b"x" * (ins.MAX_RELEASE_BYTES + 1)):
+            response.__enter__.return_value.read.return_value = body
+            with mock.patch.object(ins.urllib.request, "urlopen", return_value=response):
+                self.assertIsNone(ins.release_changelog("1.2.3"))
+        self.assertIsNone(ins.release_changelog("dev"))
+
+    def test_missing_changelog_reports_only_success_after_an_update(self):
+        self.assertEqual(ins.completion_message(True, ["unrelated installer note"], None),
+                         "GHC foi atualizado.")
+        self.assertIn("Release notes", ins.completion_message(True, [], "Release notes"))
+        self.assertEqual(ins.completion_message(False, [], None), "Instalacao concluida.")
+
+    def test_update_worker_completes_when_changelog_lookup_returns_unavailable(self):
+        wizard = object.__new__(ins.Wizard)
+        wizard.dest = self.tmp
+        wizard.opts = {}
+        wizard.q = ins.queue.Queue()
+        with mock.patch.object(ins, "load_manifest", return_value={"version": "0.1.1"}), \
+                mock.patch.object(ins, "install", return_value=[]), \
+                mock.patch.object(ins, "release_changelog", return_value=None):
+            wizard._work()
+        event = wizard.q.get_nowait()
+        self.assertEqual(event, ("done", [], None, True))
+        self.assertEqual(ins.completion_message(event[3], event[1], event[2]),
+                         "GHC foi atualizado.")
 
     def test_user_skills_survive_reinstallation_and_uninstall(self):
         dest = os.path.join(self.tmp, "GHC")
@@ -239,7 +370,8 @@ class InstallerTest(unittest.TestCase):
         dest = os.path.join(self.tmp, "dest")
         with zipfile.ZipFile(payload) as z:
             for name in ("Sys-execucao.md", "Sys-pdf.md", "Sys-word.md", "Sys-excel.md",
-                         "Sys-criacao-de-skills.md", "Sys-arquivos.md"):
+                         "Sys-criacao-de-skills.md", "Sys-arquivos.md",
+                         "sys-installed-apps/SKILL.md", "sys-installed-apps/inventory.md"):
                 self.assertIn("skill/" + name, z.namelist())
         with mock.patch.object(ins, "resource", return_value=payload):
             files = ins.extract_payload(dest)
