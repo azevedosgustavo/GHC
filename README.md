@@ -38,6 +38,8 @@ serviço. O instalador, quando disponível, fica na página de
   tarefas; pasta configurável para cópias de anexos permanentes.
 - **Skills:** instruções padrão e locais, descoberta e carregamento sob
   demanda; gerenciamento de ativação e parâmetros de skills adicionadas.
+  Inclui a skill `sys-installed-apps`, que consulta e mantém um inventário
+  local de ferramentas instaladas.
 - **Documentos:** skills para orientar a criação de PDF, Word e Excel sem
   exigir Microsoft Office, sujeita às permissões de execução.
 - **Painel de conversa:** visualização de texto extraído de anexos e de
@@ -48,13 +50,16 @@ serviço. O instalador, quando disponível, fica na página de
   disponível, bandeja do sistema e operação em segundo plano.
 - **Configurações:** modelo, instruções pessoais, limite de contexto, fontes,
   navegador, pasta de arquivos e modo de permissão.
-- **Atualizações:** consulta manual de releases e download do instalador,
-  quando disponível; a instalação não é executada automaticamente.
-- **Instalador:** requer Windows Vista SP2 ou superior e oferece, a partir do
-  Windows 8.1, um runtime Python mais recente como opção experimental.
+- **Instalador:** requer Windows Vista SP2 ou superior, cria um inventário
+  inicial de aplicativos instalados e oferece, a partir do Windows 8.1, um
+  runtime Python mais recente como opção experimental.
 - **Terminal:** cliente de linha de comando como alternativa à interface gráfica.
-- **Atualização Automatica:** Funcionalidade de atualização automatica pelo tray.
-- 
+- **Atualizações:** consulta manual de releases e download do instalador pelo
+  tray; o instalador é executado manualmente. Após instalar uma atualização,
+  o setup apresenta o changelog da release do GitHub quando disponível. Se não
+  conseguir acessar o GitHub ou não houver changelog, a instalação continua
+  normalmente e informa somente que o GHC foi atualizado.
+
 Comandos não são isolados: no modo Manual exigem confirmação e no Piloto
 automático podem executar sem confirmação individual. O modo Somente bate-papo
 ainda permite ler arquivos da pasta de trabalho.

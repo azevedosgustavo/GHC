@@ -70,6 +70,12 @@ comprovam essas integrações.
   escolhido, sem executar o instalador. A comparação exige versões `x.y.z`
   ou `vx.y.z`. A consulta e o download exigem conexão e TLS compatível. Não
   há verificação de assinatura ou checksum: confira a procedência antes de executar.
+  Ao executar o setup sobre uma instalação existente, ele busca as notas da
+  release correspondente à versão instalada e as apresenta após a atualização.
+  Essa busca é opcional: se não houver internet, o GitHub estiver inacessível
+  ou bloqueado, ocorrer outra falha na consulta ou não houver changelog, a
+  atualização continua normalmente e a única mensagem sobre esse resultado é
+  **GHC foi atualizado.**
 - Três modos de permissão para comandos: **Somente bate-papo**, **Manual** e
   **Piloto automático**. O padrão inicial é Somente bate-papo; definir Piloto
   automático como padrão exige confirmação explícita.
@@ -85,7 +91,8 @@ comprovam essas integrações.
   grava fórmulas, mas não calcula seus resultados.
 - **Skills automáticas:** a pasta `skill` dentro da instalação do GHC é criada
   pelo instalador. Cada arquivo `.md` não vazio, em UTF-8 e com até 100 KiB,
-  diretamente nessa pasta ou em qualquer subpasta, é uma skill independente.
+  diretamente nessa pasta ou em qualquer subpasta, é uma skill independente,
+  exceto arquivos de dados que começam com `<!-- GHC-SKILL-DATA -->`.
   São descobertas a cada pedido, inclusive após alterações, sem aprovação
   individual. Confie apenas em arquivos colocados nessa pasta: suas instruções
   podem ser carregadas pelo modelo e, no piloto automático, influenciar comandos
@@ -96,8 +103,13 @@ comprovam essas integrações.
   Arquivos de skills criados pelo usuário são preservados na reinstalação e
   desinstalação. A skill de desenvolvimento Python para Windows vem no pacote;
   arquivos de skills já existentes não são sobrescritos nem atualizados pelo
-  instalador. As habilidades padrão ficam nessa mesma pasta em arquivos com
-  prefixo `Sys-`; também são descobertas automaticamente e podem ser editadas
+  instalador. A skill `sys-installed-apps` consulta e mantém
+  `skill/sys-installed-apps/inventory.md`; o setup cria uma fotografia inicial
+  dos aplicativos do Windows, filtrando redistribuíveis, hotfixes e drivers.
+  Antes de usar uma ferramenta listada, a skill valida seu caminho porque o
+  inventário pode estar desatualizado. As habilidades padrão ficam nessa mesma
+  pasta em arquivos com prefixo `Sys-`; também são descobertas automaticamente
+  e podem ser editadas
   ou desativadas retirando seus arquivos.
 - **Outras skills locais:** em **Skills**, adicione `SKILL.md` ou descubra arquivos
   na pasta escolhida e em suas subpastas imediatas. Revise o conteúdo e ative
