@@ -11,6 +11,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,13 +29,24 @@ jobs:
         run: python installer/build.py --app app
       - name: Smoke test (install, launch, uninstall)
         shell: pwsh
+        timeout-minutes: 8
         run: |
+          function Invoke-Bounded($file, $arguments, $seconds = 180) {
+            $proc = Start-Process $file -PassThru -ArgumentList $arguments
+            $null = $proc.Handle
+            if (!$proc.WaitForExit($seconds * 1000)) {
+              Get-Process | Where-Object { $_.Path -like 'C:\GHC\*' -or $_.Name -like 'GHC*' } | Format-Table Id, Name, Path | Out-String | Write-Host
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+              throw "Timeout after $seconds s: $file $arguments"
+            }
+            return $proc
+          }
           $report = Join-Path $env:RUNNER_TEMP 'ghc-package-check.txt'
           $setupExe = (Get-ChildItem installer\dist\GHC-Setup-v*.exe | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
           if (!$setupExe) { throw "Setup not found" }
-          $check = Start-Process $setupExe -Wait -PassThru -ArgumentList '--verify-package', "`"$report`""
+          $check = Invoke-Bounded $setupExe @('--verify-package', "`"$report`"")
           if ($check.ExitCode -ne 0 -or !(Test-Path $report) -or (Get-Content $report -Raw) -ne 'OK') { throw "Package verification failed" }
-          $setup = Start-Process $setupExe -Wait -PassThru -ArgumentList '--silent','--dir','C:\GHC','--startmenu','--desktop','--autostart'
+          $setup = Invoke-Bounded $setupExe @('--silent','--dir','C:\GHC','--startmenu','--desktop','--autostart')
           if ($setup.ExitCode -ne 0) { throw "Installer failed with code $($setup.ExitCode)" }
           if (!(Test-Path C:\GHC\GHC.exe)) { throw "GHC.exe not installed" }
           if (!(Test-Path C:\GHC\uninstall.exe)) { throw "uninstall.exe missing" }
@@ -43,7 +55,7 @@ jobs:
           Start-Sleep 6
           if ($p.HasExited) { throw "GHC.exe exited early with code $($p.ExitCode)" }
           Stop-Process $p -Force
-          Start-Process C:\GHC\uninstall.exe -Wait -ArgumentList '--uninstall','--silent'
+          Invoke-Bounded C:\GHC\uninstall.exe @('--uninstall','--silent') | Out-Null
           Start-Sleep 10
           if (Test-Path C:\GHC\GHC.exe) { throw "uninstall left files" }
       - name: Collect artifacts

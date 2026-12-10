@@ -32,14 +32,25 @@ def self_test(report):
             if not os.path.isfile(path):
                 raise RuntimeError("Recurso de imagem ausente: " + path)
         ssl.create_default_context()
-        result = subprocess.run(
-            [harness.tools.python_executable(), "-c",
-             "import json, ssl, sqlite3, docx, openpyxl, pypdf; "
-             "from reportlab.pdfgen import canvas; from PIL import Image; print('OK')"],
-            env=harness.tools._python_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            timeout=30, creationflags=0x08000000 if sys.platform == "win32" else 0)
-        if result.returncode or result.stdout.strip() != b"OK":
-            raise RuntimeError("Falha no runtime Python: " + result.stderr.decode("utf-8", "replace"))
+        import tempfile
+        # Temp files instead of pipes: a grandchild holding a pipe would block a timed-out wait.
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            proc = subprocess.Popen(
+                [harness.tools.python_executable(), "-c",
+                 "import json, ssl, sqlite3, docx, openpyxl, pypdf; "
+                 "from reportlab.pdfgen import canvas; from PIL import Image; print('OK')"],
+                env=harness.tools._python_env(), stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                creationflags=0x08000000 if sys.platform == "win32" else 0)
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                raise RuntimeError("Tempo excedido ao verificar o runtime Python.")
+            out.seek(0)
+            err.seek(0)
+            stdout, stderr = out.read(), err.read()
+        if proc.returncode or stdout.strip() != b"OK":
+            raise RuntimeError("Falha no runtime Python: " + stderr.decode("utf-8", "replace"))
     except Exception as e:
         with open(report, "w", encoding="utf-8") as f:
             f.write("%s: %s" % (type(e).__name__, e))

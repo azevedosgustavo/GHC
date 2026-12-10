@@ -157,22 +157,26 @@ def verify_runtime(exe):
         env.pop("PYTHONHOME", None)
         env.pop("PYTHONPATH", None)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        # Output goes to DEVNULL: orphan grandchildren holding pipes would block a timed-out wait.
+        proc = subprocess.Popen([exe, "--self-test", report], cwd=temp,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, creationflags=NOWIN, env=env)
         try:
-            # Avoid loading the app's Python 3.8 extensions in a newer runtime.
-            result = subprocess.run([exe, "--self-test", report], cwd=temp,
-                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE, creationflags=NOWIN,
-                                    timeout=60, env=env)
+            proc.wait(timeout=60)
         except subprocess.TimeoutExpired:
+            subprocess.call(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, creationflags=NOWIN)
+            proc.kill()
             raise RuntimeError("Verificacao das dependencias excedeu 60 segundos.")
         if os.path.isfile(report):
             with open(report, encoding="utf-8") as f:
                 details = f.read(4096)
         else:
             details = "O aplicativo nao produziu um relatorio."
-        if result.returncode != 0 or details != "OK":
+        if proc.returncode != 0 or details != "OK":
             raise RuntimeError("Falha na verificacao das dependencias (codigo %s): %s" %
-                               (result.returncode, details))
+                               (proc.returncode, details))
 
 
 def release_changelog(version):
