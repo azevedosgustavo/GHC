@@ -10,7 +10,9 @@ import urllib.request
 from . import __version__
 
 API = "https://api.github.com/repos/azevedosgustavo/GHC/releases/latest"
+LICENSE_API = "https://api.github.com/repos/azevedosgustavo/GHC/contents/LICENSE.md"
 MAX_RELEASE_BYTES = 2 * 1024 * 1024
+MAX_LICENSE_METADATA_BYTES = 128 * 1024
 MAX_SETUP_BYTES = 500 * 1024 * 1024
 
 
@@ -21,7 +23,7 @@ def version(value):
     return tuple(int(part) for part in match.groups())
 
 
-def check_latest():
+def _latest_release():
     request = urllib.request.Request(API, headers={"User-Agent": "GHC-updater",
                                                    "Accept": "application/vnd.github+json"})
     try:
@@ -36,6 +38,47 @@ def check_latest():
     release = json.loads(data.decode("utf-8"))
     if not isinstance(release, dict) or not isinstance(release.get("tag_name"), str):
         raise ValueError("Resposta de release inválida.")
+    version(release["tag_name"])
+    return release
+
+
+def latest_release_version():
+    return _latest_release()["tag_name"]
+
+
+def license_document_url():
+    request = urllib.request.Request(LICENSE_API, headers={"User-Agent": "GHC",
+                                                          "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            data = response.read(MAX_LICENSE_METADATA_BYTES + 1)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+    if len(data) > MAX_LICENSE_METADATA_BYTES:
+        raise ValueError("Resposta da licença excede o limite.")
+    document = json.loads(data.decode("utf-8"))
+    if not isinstance(document, dict) or document.get("path") != "LICENSE.md":
+        raise ValueError("Resposta da licença inválida.")
+    if document.get("type") != "file":
+        return None
+    size = document.get("size")
+    if not isinstance(size, int) or size < 0:
+        raise ValueError("Tamanho da licença inválido.")
+    if size == 0:
+        return None
+    url = document.get("html_url")
+    parsed = urllib.parse.urlsplit(url) if isinstance(url, str) else None
+    if (parsed is None or parsed.scheme != "https" or parsed.netloc != "github.com" or
+            not parsed.path.startswith("/azevedosgustavo/GHC/blob/") or
+            not parsed.path.endswith("/LICENSE.md") or parsed.query or parsed.fragment):
+        raise ValueError("Endereço da licença no GitHub inválido.")
+    return url
+
+
+def check_latest():
+    release = _latest_release()
     tag = release["tag_name"]
     if version(tag) <= version(__version__):
         return None
