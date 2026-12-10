@@ -212,6 +212,97 @@ class GuiPromptTest(unittest.TestCase):
             self.app.conversation_menu.invoke(3)
         self.assertEqual(self.app.store.chats(), [])
 
+    def test_about_window_shows_versions_links_and_reuses_the_main_screen_button(self):
+        class ImmediateThread:
+            def __init__(self, target, **_kwargs):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with mock.patch.object(self.gui, "windows_version", return_value="Windows 11 24H2"), \
+                mock.patch.object(self.gui, "latest_release_version", return_value="v0.2.0"), \
+                mock.patch.object(self.gui, "license_document_url",
+                                  return_value="https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md"), \
+                mock.patch.object(self.gui.threading, "Thread", side_effect=ImmediateThread):
+            self.app.deiconify()
+            self.app.update_idletasks()
+            self.assertTrue(self.app.about_btn.winfo_ismapped())
+            self.assertEqual(self.app.about_btn.cget("text"), "Sobre")
+            self.assertEqual(self.app.about_btn.cget("image"), str(self.app.about_icon))
+            self.assertEqual(self.app.about_btn.cget("compound"), "left")
+            self.assertEqual((self.app.about_icon.width(), self.app.about_icon.height()), (36, 36))
+            self.app.about_btn.invoke()
+            window = self.app._about_window
+            self.app._poll()
+
+        self.assertEqual(window.latest_version_var.get(), "v0.2.0")
+        self.assertEqual(window.license_button.cget("state"), "normal")
+        labels = [widget.cget("text") for widget in self.descendants(window)
+                  if isinstance(widget, self.gui.tk.Label)]
+        self.assertIn("Versão do Windows:", labels)
+        self.assertIn("Versão instalada do GHC:", labels)
+        self.assertIn("Última versão no GitHub:", labels)
+        self.assertIn("Windows 11 24H2", labels)
+        self.assertIn("v" + self.gui.__version__.lstrip("v"), labels)
+
+        buttons = {widget.cget("text"): widget for widget in self.descendants(window)
+                   if isinstance(widget, self.gui.tk.Button)}
+        targets = {
+            "Wiki": "https://github.com/azevedosgustavo/GHC/wiki",
+            "Dúvidas, problemas e melhorias": "https://github.com/azevedosgustavo/GHC/discussions/57",
+            "Site oficial": "https://ghc-harness.vercel.app/",
+            "Repositório do GHC": "https://github.com/azevedosgustavo/GHC",
+            "Ver licença no GitHub": "https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md",
+        }
+        with mock.patch.object(self.app, "_open_url") as open_url:
+            for label in targets:
+                buttons[label].invoke()
+        self.assertEqual(open_url.call_args_list, [mock.call(url) for url in targets.values()])
+
+        self.app.mode = "dark"
+        self.app._apply_theme()
+        self.assertEqual(self.app.about_btn.cget("image"), str(self.app.about_icon))
+        self.assertEqual(window.cget("bg"), self.gui.C["bg"])
+        self.assertEqual(window.license_button.cget("fg"), self.gui.C["link"])
+
+    def test_about_window_surfaces_github_lookup_failures_and_missing_license(self):
+        class ImmediateThread:
+            def __init__(self, target, **_kwargs):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with mock.patch.object(self.gui, "windows_version", return_value="Windows test"), \
+                mock.patch.object(self.gui, "latest_release_version",
+                                  side_effect=RuntimeError("sem conexão")), \
+                mock.patch.object(self.gui, "license_document_url", return_value=None), \
+                mock.patch.object(self.gui.threading, "Thread", side_effect=ImmediateThread):
+            window = self.app._show_about()
+            self.app._poll()
+
+        self.assertIn("Não foi possível consultar o GitHub: sem conexão",
+                      window.latest_version_var.get())
+        self.assertEqual(window.license_button.cget("state"), "disabled")
+        self.assertIn("ainda não publicada", window.license_button.cget("text"))
+
+    def test_windows_version_uses_build_number_to_identify_windows_11(self):
+        winreg = mock.MagicMock()
+        winreg.HKEY_LOCAL_MACHINE = object()
+        key = object()
+        winreg.OpenKey.return_value.__enter__.return_value = key
+        values = {
+            "ProductName": "Windows 10 Pro",
+            "CurrentBuildNumber": "26100",
+            "DisplayVersion": "24H2",
+        }
+        winreg.QueryValueEx.side_effect = lambda _key, name: (values[name], 0)
+        with mock.patch.dict(sys.modules, {"winreg": winreg}), \
+                mock.patch.object(self.gui.platform, "win32_ver",
+                                  return_value=("10", "10.0.26100", "", "Multiprocessor Free")):
+            self.assertEqual(self.gui.windows_version(), "Windows 11 Pro 24H2 build 26100")
+
     def test_composer_is_visible_in_small_window_and_temporary_only_on_home(self):
         self.app.attributes("-alpha", 0.0)
         self.app.deiconify()
@@ -1254,7 +1345,8 @@ class CanvasAndSkillsTest(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         identifier, item = matches[0]
         instructions = skills.load_skill(catalog, json.dumps({"id": identifier}))
-        self.assertIn("Read the `inventory.md` file", instructions)
+        self.assertIn("Read `inventory.md` before searching for, downloading, or installing a tool.",
+                      instructions)
         self.assertNotIn("inventory.md", [entry["name"] for entry in catalog.values()])
         inventory = os.path.join(os.path.dirname(item["path"]), "inventory.md")
         with open(inventory, "rb") as f:
@@ -1382,6 +1474,40 @@ class UpdateTest(unittest.TestCase):
             response.__enter__.return_value.read.return_value = json.dumps(release).encode()
             with self.assertRaisesRegex(ValueError, "oficial"):
                 updates.check_latest()
+
+    def test_latest_release_version_is_reported_even_when_not_newer(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({"tag_name": "v0.1.3"}).encode()
+        with mock.patch.object(updates.urllib.request, "urlopen", return_value=response) as urlopen:
+            self.assertEqual(updates.latest_release_version(), "v0.1.3")
+        self.assertEqual(urlopen.call_args.args[0].full_url,
+                         "https://api.github.com/repos/azevedosgustavo/GHC/releases/latest")
+
+    def test_license_link_comes_from_github_and_is_missing_until_nonempty(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({
+            "path": "LICENSE.md",
+            "type": "file",
+            "size": 20,
+            "html_url": "https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md",
+        }).encode()
+        with mock.patch.object(updates.urllib.request, "urlopen", return_value=response) as urlopen:
+            self.assertEqual(
+                updates.license_document_url(),
+                "https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md")
+        self.assertIn("contents/LICENSE.md", urlopen.call_args.args[0].full_url)
+
+        response.__enter__.return_value.read.return_value = json.dumps({
+            "path": "LICENSE.md", "type": "file", "size": 0,
+            "html_url": "https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md",
+        }).encode()
+        with mock.patch.object(updates.urllib.request, "urlopen", return_value=response):
+            self.assertIsNone(updates.license_document_url())
+
+    def test_missing_license_file_is_not_reported_as_a_broken_link(self):
+        error = urllib.error.HTTPError(updates.LICENSE_API, 404, "Not Found", {}, None)
+        with mock.patch.object(updates.urllib.request, "urlopen", side_effect=error):
+            self.assertIsNone(updates.license_document_url())
 
     def test_download_preserves_existing_file_on_truncation(self):
         url = self.release()["assets"][0]["browser_download_url"]

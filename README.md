@@ -48,6 +48,10 @@ serviço. O instalador, quando disponível, fica na página de
   modos **Somente bate-papo**, **Manual** e **Piloto automático**.
 - **Interface:** temas claro, escuro e sistema, cor de destaque Aero quando
   disponível, bandeja do sistema e operação em segundo plano.
+- **Sobre e ajuda:** o botão `? Sobre` mostra as versões do Windows e do GHC,
+  consulta a última release no GitHub e reúne links para o manual, suporte, site
+  e repositório. O link de licença só é habilitado quando um `LICENSE.md` com
+  conteúdo estiver publicado no GitHub.
 - **Configurações:** modelo, instruções pessoais, limite de contexto, fontes,
   navegador, pasta de arquivos e modo de permissão.
 - **Instalador:** requer Windows Vista SP2 ou superior, cria um inventário

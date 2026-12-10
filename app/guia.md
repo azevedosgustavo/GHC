@@ -49,7 +49,14 @@ comprovam essas integrações.
   (0 = sem limite), fontes e navegador usado pelo GHC. A escolha de navegador
   não altera o padrão do Windows. As opções ficam em páginas de **Configurações**.
   Clique com o botão direito numa conversa para arquivar, desarquivar ou excluir.
-  A página **Conta** também dá acesso ao botão Sobre e ao repositório.
+  O botão **? Sobre**, no cabeçalho principal, abre a janela com as versões do
+  Windows e do GHC e consulta a release mais recente no GitHub. Se não houver
+  conexão ou a consulta falhar, o Sobre informa que não foi possível obter essa
+  versão. A janela também reúne links para o manual na Wiki, dúvidas e problemas
+  na Discussion #57, o site e o repositório. O link de licença só é habilitado
+  quando `LICENSE.md` com conteúdo estiver publicado no GitHub; nenhum arquivo
+  local é usado como fonte da licença. A página **Conta** mantém um acesso ao
+  Sobre.
 - Pasta de arquivos configurável (padrão `~/.copilot-harness/files`): cópias
   dos anexos de conversas permanentes ficam em `attachments/<id-da-conversa>`.
   Alterar a pasta não move arquivos anteriores. Anexos temporários não são

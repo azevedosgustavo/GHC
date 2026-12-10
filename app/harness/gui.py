@@ -1,6 +1,7 @@
 """Tkinter desktop GUI targeting Windows 7 with Python 3.8 x86."""
 import json
 import os
+import platform
 import queue
 import sqlite3
 import sys
@@ -12,6 +13,7 @@ from tkinter import filedialog, font as tkfont, messagebox, ttk
 from .agent import run_agent
 from .attachments import clipboard_attachments, display_content, prepare_content
 from .browsers import installed_browsers, open_url
+from . import __version__
 from .canvas import INSTRUCTIONS as CANVAS_INSTRUCTIONS, fetch_page, segments, valid_url
 from .auth import (AuthError, CopilotSession, device_poll, device_start, load_github_token,
                    logout)
@@ -24,7 +26,8 @@ from .skills import MAX_CONFIG_CHARS, collect_skills, discover, inspect_skill
 from .storage import GITHUB, Store
 from .theme import DARK, MODE_LABELS, load_mode, resolve
 from .tray import Tray, signal_existing
-from .updates import check_latest, download_setup
+from .updates import (check_latest, download_setup, latest_release_version,
+                     license_document_url)
 
 MODELS = [AUTO_MODEL]
 SYSTEM = ("Voce e um assistente de programacao rodando em um harness local. "
@@ -37,6 +40,38 @@ COLOR_OPTS = ("bg", "fg", "activebackground", "activeforeground", "selectbackgro
               "selectforeground", "insertbackground")
 UI_FONT = ("Segoe UI", 10)
 MONO = ("Consolas", 10)
+
+
+def windows_version():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") as key:
+            def value(name, default=""):
+                try:
+                    return winreg.QueryValueEx(key, name)[0]
+                except OSError:
+                    return default
+
+            product = str(value("ProductName")).strip()
+            build = str(value("CurrentBuildNumber")).strip()
+            display = str(value("DisplayVersion")).strip()
+        if not product or not build:
+            raise ValueError("Informações do Windows incompletas.")
+        if product.startswith("Windows 10") and int(build) >= 22000:
+            product = product.replace("Windows 10", "Windows 11", 1)
+        parts = [product]
+        if display:
+            parts.append(display)
+        parts.append("build " + build)
+        service_pack = platform.win32_ver()[2]
+        if service_pack and service_pack.lower() not in " ".join(parts).lower():
+            parts.append(service_pack)
+        return " ".join(parts)
+    except (ImportError, OSError, TypeError, ValueError):
+        release, version, service_pack, _ = platform.win32_ver()
+        details = [value for value in (release, version, service_pack) if value]
+        return "Windows " + " ".join(details) if details else "Windows " + platform.version()
 
 
 def new_chat(temporary=False, instructions=""):
@@ -55,6 +90,7 @@ class App(tk.Tk):
         if sys.platform == "win32":
             self.iconbitmap(asset_path("ghc.ico"))
         self.brand_image = tk.PhotoImage(file=asset_path("logo-small.png"))
+        self.about_icon = tk.PhotoImage(file=asset_path("sobre.png"))
         self.action_icons = {name: {theme: tk.PhotoImage(file=asset_path(name + "-" + theme + ".png"))
                                     for theme in ("light", "dark")}
                              for name in ("attach", "erase")}
@@ -176,6 +212,11 @@ class App(tk.Tk):
         for w, opt, key in self._themed:
             if w.winfo_exists():
                 w.configure(**{opt: C[key]})
+        about_window = getattr(self, "_about_window", None)
+        if about_window and about_window.winfo_exists():
+            about_window.license_button.configure(
+                fg=C["link"] if about_window.license_url else C["dim"],
+                disabledforeground=C["dim"])
         for w, tag, opt, key in self._tag_themed:
             if w.winfo_exists():
                 w.tag_configure(tag, **{opt: C[key]})
@@ -269,6 +310,9 @@ class App(tk.Tk):
         self.chat_title.pack(side="left", fill="x", expand=True)
         self.status = tk.Label(top, bg=C["bg"], fg=C["dim"], font=("Segoe UI", 9))
         self.status.pack(side="right")
+        self.about_btn = self._btn(top, "Sobre", self._show_about, bg=C["panel"])
+        self.about_btn.configure(image=self.about_icon, compound="left")
+        self.about_btn.pack(side="right", padx=(8, 0))
         tk.Frame(main, bg=C["edge"], height=1).pack(fill="x")
 
         self.body = tk.Frame(main, bg=C["bg"])
@@ -530,21 +574,94 @@ class App(tk.Tk):
         self._load_input_draft()
 
     def _show_about(self, parent=None):
+        existing = getattr(self, "_about_window", None)
+        if existing and existing.winfo_exists():
+            existing.lift()
+            return existing
         window = tk.Toplevel(parent or self)
-        if parent:
-            window.transient(parent)
         window.title("Sobre o GHC")
         window.resizable(False, False)
+        window.geometry("520x440")
         window.configure(bg=C["bg"])
-        tk.Label(window, image=self.brand_image, bg=C["bg"]).pack(pady=(15, 0))
-        tk.Label(window, text="GHC", bg=C["bg"], fg=C["fg"],
-                 font=("Segoe UI", 18, "bold")).pack(padx=24, pady=(20, 6))
-        tk.Label(window, text="GitHub Copilot Harness\n\nCliente de chat e assistente para Windows,\n"
-                              "incluindo Windows 7.", bg=C["bg"], fg=C["fg"],
-                 font=UI_FONT, justify="center").pack(padx=24)
-        self._btn(window, "Abrir projeto no GitHub",
-                  lambda: self._open_url("https://github.com/azevedosgustavo/GHC"),
-                  bg=C["accent"], fg="white").pack(pady=18)
+        window.transient(parent or self)
+        content = tk.Frame(window, bg=C["bg"])
+        content.pack(fill="both", expand=True, padx=22, pady=10)
+        tk.Label(content, image=self.brand_image, bg=C["bg"]).pack(pady=(0, 3))
+        tk.Label(content, text="Sobre o GHC", bg=C["bg"], fg=C["fg"],
+                 font=("Segoe UI", 16, "bold")).pack(pady=(0, 2))
+        tk.Label(content, text="GitHub Copilot Harness — cliente desktop de chat e assistência.",
+                 bg=C["bg"], fg=C["dim"], font=UI_FONT, wraplength=460,
+                 justify="center").pack(pady=(0, 8))
+
+        details = tk.Frame(content, bg=C["bg"])
+        details.pack(fill="x", pady=(0, 7))
+        details.columnconfigure(1, weight=1)
+        for row, (label, value) in enumerate((
+                ("Versão do Windows", windows_version()),
+                ("Versão instalada do GHC", "v" + __version__.lstrip("v")),
+                ("Última versão no GitHub", None))):
+            tk.Label(details, text=label + ":", bg=C["bg"], fg=C["dim"],
+                     font=UI_FONT, anchor="w").grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=2)
+            if value is None:
+                latest_version = tk.StringVar(value="Consultando GitHub…")
+                window.latest_version_var = latest_version
+                tk.Label(details, textvariable=latest_version, bg=C["bg"], fg=C["fg"],
+                         font=UI_FONT, anchor="w", wraplength=315, justify="left"
+                         ).grid(row=row, column=1, sticky="ew", pady=2)
+            else:
+                tk.Label(details, text=value, bg=C["bg"], fg=C["fg"], font=UI_FONT,
+                         anchor="w", wraplength=315, justify="left"
+                         ).grid(row=row, column=1, sticky="ew", pady=2)
+
+        links = tk.Frame(content, bg=C["bg"])
+        links.pack(fill="x", pady=(0, 4))
+        links.columnconfigure(0, weight=1)
+        links.columnconfigure(1, weight=1)
+        destinations = (
+            ("Wiki", "https://github.com/azevedosgustavo/GHC/wiki"),
+            ("Dúvidas, problemas e melhorias", "https://github.com/azevedosgustavo/GHC/discussions/57"),
+            ("Site oficial", "https://ghc-harness.vercel.app/"),
+            ("Repositório do GHC", "https://github.com/azevedosgustavo/GHC"),
+        )
+        for index, (label, url) in enumerate(destinations):
+            self._btn(links, label, lambda target=url: self._open_url(target),
+                      bg=C["panel"], fg=C["link"]).grid(
+                          row=index // 2, column=index % 2, sticky="ew", padx=3, pady=2)
+
+        license_button = self._btn(
+            content, "Licença (ainda não publicada no GitHub)", None,
+            bg=C["panel"], fg=C["dim"])
+        license_button.configure(state="disabled", disabledforeground=C["dim"])
+        license_button.pack(fill="x", pady=(0, 5))
+        window.license_button = license_button
+        window.license_url = None
+
+        def close():
+            if window.winfo_exists():
+                window.destroy()
+            if getattr(self, "_about_window", None) is window:
+                self._about_window = None
+
+        window.protocol("WM_DELETE_WINDOW", close)
+        self._btn(content, "Fechar", close, bg=C["panel"]).pack()
+        self._about_window = window
+        self._register_colors(window)
+
+        def load_github_info():
+            latest = license_url = None
+            latest_error = license_error = None
+            try:
+                latest = latest_release_version()
+            except (OSError, RuntimeError, ValueError) as error:
+                latest_error = str(error)
+            try:
+                license_url = license_document_url()
+            except (OSError, RuntimeError, ValueError) as error:
+                license_error = str(error)
+            self.q.put(("about_info", window, latest, latest_error, license_url, license_error))
+
+        threading.Thread(target=load_github_info, daemon=True, name="GHC-about-info").start()
+        return window
 
     def _show_settings(self, initial_page="general"):
         if self.busy or self.pending_prompt:
@@ -1563,6 +1680,25 @@ class App(tk.Tk):
                     else:
                         messagebox.showinfo("Atualizações", "Instalador salvo em:\n" + ev[1] +
                                             "\nExecute-o manualmente após verificar sua procedência.")
+                elif kind == "about_info":
+                    window = ev[1]
+                    if not window.winfo_exists():
+                        continue
+                    if ev[3]:
+                        window.latest_version_var.set("Não foi possível consultar o GitHub: " + ev[3])
+                    else:
+                        window.latest_version_var.set(ev[2])
+                    if ev[5]:
+                        window.license_button.configure(
+                            text="Licença (não foi possível verificar)", state="disabled")
+                    elif ev[4]:
+                        window.license_url = ev[4]
+                        window.license_button.configure(
+                            text="Ver licença no GitHub", state="normal", fg=C["link"],
+                            command=lambda target=ev[4]: self._open_url(target))
+                    else:
+                        window.license_button.configure(
+                            text="Licença (ainda não publicada no GitHub)", state="disabled")
                 elif kind in ("models", "models_error"):
                     if ev[1] is not self.client:
                         continue
