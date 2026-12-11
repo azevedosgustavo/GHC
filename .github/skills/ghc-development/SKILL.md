@@ -72,7 +72,8 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
   automático** executa comandos permitidos sem confirmação individual.
   Comandos não são sandbox e podem acessar recursos fora da pasta de trabalho.
 - Skills automáticas do GHC são arquivos Markdown em `skill` na instalação,
-  inclusive em subpastas; `Sys-` identifica skills de sistema. As demais skills
+  inclusive em subpastas; o prefixo `Sys` (case-insensitive, cobrindo `Sys-*` e
+  `sys-*`) identifica skills de sistema. As demais skills
   locais têm aprovação e configuração próprias. Consulte
   `app/skill/Sys-criacao-de-skills.md` antes de mudar esse comportamento.
 - Na reinstalação, o setup preserva skills que já existem, inclusive as
@@ -92,6 +93,20 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
   de fonte, temas, bandeja, acessibilidade e Windows antigos em mudanças visuais.
 - Investigue o consumo de memória com medições comparáveis antes de otimizar;
   não invente metas nem declare resolvida uma melhoria sem medições.
+- Adote nomes claros e descritivos em inglês para novos módulos (evitando siglas
+  pouco intuitivas como `i18n.py`; preferir nomes como `uiTranslations.py`,
+  `sysTranslations.py`).
+- Mantenha preferências simples do usuário em `settings.json` (sem que o setup
+  sobrescreva escolhas já configuradas) e dados históricos/estruturados do usuário
+  (conversas, credenciais e memórias) no `ghc.sqlite3`.
+- Mantenha textos de interface separados dos prompts de sistema, carregando apenas
+  o idioma ativo na inicialização para economizar RAM e disco. Novas skills do
+  GHC devem ser escritas preferencialmente em inglês conciso, preservando as
+  skills existentes até validação individual.
+- Para novas telas secundárias e redução de RAM, prefira *lazy import* estático
+  (detectável pelo PyInstaller 5.13.2), recursos/imagens locais à janela com
+  limpeza ao fechar e APIs Win32 estáveis do Windows Vista SP2 (32 bits) ao 11
+  (ex.: `kernel32.SetProcessWorkingSetSize` em vez de `psapi.EmptyWorkingSet`).
 
 ## Validação
 
