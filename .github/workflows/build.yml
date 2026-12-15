@@ -24,7 +24,9 @@ jobs:
           PYTHONPATH: app
         run: |
           python -m unittest discover app/tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover installer/tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build
         run: python installer/build.py --app app
       - name: Smoke test (install, launch, uninstall)

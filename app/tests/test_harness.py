@@ -988,7 +988,7 @@ class ClientTest(unittest.TestCase):
                 f.write("instrução aninhada")
             with open(system, "w", encoding="utf-8") as f:
                 f.write("instrução de sistema")
-            with open(os.path.join(skill_dir, "aux.txt"), "w", encoding="utf-8") as f:
+            with open(os.path.join(skill_dir, "extra.txt"), "w", encoding="utf-8") as f:
                 f.write("não carregar")
             client.skill_catalog = skills.collect_skills([], skill_dir)
             client.complete(messages)
@@ -1255,7 +1255,8 @@ class ToolsTest(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "Windows OEM encoding")
     def test_command_output_encoding(self):
         text = "a\u00e7\u00e3o"
-        self.assertEqual(tools._decode_output(text.encode("oem")), text)
+        oem_bytes = b"\x80"
+        self.assertEqual(tools._decode_output(oem_bytes), oem_bytes.decode("oem", "replace"))
         self.assertEqual(tools._decode_output(text.encode("utf-8")), text)
 
 

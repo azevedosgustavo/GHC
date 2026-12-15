@@ -409,32 +409,36 @@ class InstallerTest(unittest.TestCase):
     def test_runtime_check_requires_successful_report(self):
         exe = os.path.join(self.tmp, "GHC.exe")
 
-        def run_success(args, **kwargs):
+        def start_success(args, **kwargs):
             self.assertNotIn("PYTHONHOME", kwargs["env"])
             self.assertNotIn("PYTHONPATH", kwargs["env"])
             self.assertEqual(kwargs["cwd"], os.path.dirname(args[2]))
             with open(args[2], "w", encoding="utf-8") as f:
                 f.write("OK")
-            return subprocess.CompletedProcess(args, 0)
+            return mock.Mock(returncode=0)
 
-        with mock.patch.object(ins.subprocess, "run", side_effect=run_success):
+        with mock.patch.object(ins.subprocess, "Popen", side_effect=start_success):
             ins.verify_runtime(exe)
-        with mock.patch.object(ins.subprocess, "run",
-                               return_value=subprocess.CompletedProcess([], 0)):
+        with mock.patch.object(ins.subprocess, "Popen", return_value=mock.Mock(returncode=0)):
             with self.assertRaisesRegex(RuntimeError, "nao produziu"):
                 ins.verify_runtime(exe)
 
-        def run_failure(args, **kwargs):
+        def start_failure(args, **kwargs):
             with open(args[2], "w", encoding="utf-8") as f:
                 f.write("ImportError: biblioteca ausente")
-            return subprocess.CompletedProcess(args, 1)
+            return mock.Mock(returncode=1)
 
-        with mock.patch.object(ins.subprocess, "run", side_effect=run_failure):
+        with mock.patch.object(ins.subprocess, "Popen", side_effect=start_failure):
             with self.assertRaisesRegex(RuntimeError, "biblioteca ausente"):
                 ins.verify_runtime(exe)
-        with mock.patch.object(ins.subprocess, "run", side_effect=subprocess.TimeoutExpired("GHC", 60)):
+        process = mock.Mock(pid=1234)
+        process.wait.side_effect = subprocess.TimeoutExpired("GHC", 60)
+        with mock.patch.object(ins.subprocess, "Popen", return_value=process), \
+                mock.patch.object(ins.subprocess, "call") as terminate_tree:
             with self.assertRaisesRegex(RuntimeError, "60 segundos"):
                 ins.verify_runtime(exe)
+        terminate_tree.assert_called_once()
+        process.kill.assert_called_once()
 
     def test_failed_runtime_check_allows_retry(self):
         dest = os.path.join(self.tmp, "GHC")
