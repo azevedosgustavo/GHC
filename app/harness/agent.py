@@ -1,4 +1,6 @@
 """Model/tool loop shared by the CLI and the GUI."""
+import sys
+
 from . import tools
 from .skills import LOAD_SKILL_SCHEMA, load_skill
 
@@ -21,6 +23,26 @@ CHAT_MODE_RESPONSE = (
     "Mude para Manual ou Piloto automático e me peça novamente."
 )
 READ_ONLY_TOOLS = frozenset(("read_file", "list_dir"))
+WINDOWS_EXECUTION_INSTRUCTION = (
+    "Para executar comandos e tarefas, prefira run_python ou run_python_script com o "
+    "runtime separado do GHC quando adequado. PowerShell e CMD também podem ser usados "
+    "quando apropriados ou necessários; no Windows 10 e 11, PowerShell pode ser a melhor "
+    "escolha para comandos e administração do Windows, sem exigir Python primeiro. "
+    "Não repita automaticamente ações com efeitos "
+    "externos após falha; verifique o resultado antes de tentar outra ferramenta. "
+    "As permissões continuam em vigor.")
+
+
+def windows_execution_instruction():
+    if sys.platform != "win32":
+        return None
+    version = sys.getwindowsversion().platform_version
+    name = {(6, 0): "Windows Vista", (6, 1): "Windows 7"}.get(tuple(version[:2]))
+    if name:
+        return (WINDOWS_EXECUTION_INSTRUCTION + " Em %s, dê atenção especial a essa "
+                "preferência devido às limitações do PowerShell; verifique a versão e os "
+                "comandos disponíveis." % name)
+    return WINDOWS_EXECUTION_INSTRUCTION
 
 
 def run_agent(client, messages, root, on_text=None, on_tool=None, should_stop=lambda: False,
@@ -34,6 +56,7 @@ def run_agent(client, messages, root, on_text=None, on_tool=None, should_stop=la
     catalog = getattr(client, "skill_catalog", None)
     if not isinstance(catalog, dict):
         catalog = {}
+    execution_instruction = windows_execution_instruction() if mode != "chat" else None
     loaded_results = []
     try:
         for _ in range(MAX_STEPS):
@@ -48,6 +71,11 @@ def run_agent(client, messages, root, on_text=None, on_tool=None, should_stop=la
                 while system_count < len(request_messages) and request_messages[system_count].get("role") == "system":
                     system_count += 1
                 request_messages.insert(system_count, {"role": "system", "content": CHAT_MODE_INSTRUCTION})
+            elif execution_instruction:
+                system_count = 0
+                while system_count < len(request_messages) and request_messages[system_count].get("role") == "system":
+                    system_count += 1
+                request_messages.insert(system_count, {"role": "system", "content": execution_instruction})
             msg = client.complete(request_messages, schemas, on_text=on_text)
             if should_stop():
                 return False

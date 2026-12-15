@@ -3,6 +3,11 @@
 Consulte o [README principal](../README.md) para uma visão geral e o
 [guia do GHC](guia.md) para requisitos, instalação, permissões, segurança e testes.
 
+O interpretador oficial para desenvolver e compilar o GHC é PythonVista 3.15.3
+x86. Ele é usado para o aplicativo e os dois runtimes incluídos no pacote; não
+substitui o Python global do Windows. Para preparar builds locais, use os
+scripts descritos na seção de compilação do guia.
+
 Execute `python -m harness --root C:\projeto` a partir desta pasta. Use
 `--cli` para o terminal, `--model <nome>` para escolher um modelo inicial,
 `--login` para autenticar pelo terminal ou `--minimized` para iniciar na bandeja.
@@ -33,3 +38,7 @@ manual de atualizações pela bandeja também estão descritos no guia.
 As ferramentas de leitura verificam se o caminho está na pasta de trabalho.
 Essa verificação não é uma caixa de isolamento para comandos. A disponibilidade
 de modelos, chamadas de ferramentas e imagens depende do serviço Copilot.
+
+Para desenvolvimento, os scripts `scripts\build-ghc.ps1` e
+`scripts\build-installer.ps1` usam caminhos configurados no `.env` local;
+consulte o guia para preparar o ambiente PythonVista.

@@ -1,7 +1,16 @@
-pypdf==4.3.1
-python-docx==1.1.2
+# Official GHC build interpreter: PythonVista 3.15.3 x86.
+# PythonVista is an interpreter, not a pip package:
+# https://github.com/adang1345/PythonVista
+pypdf==4.3.1; python_version != "3.15"
+pypdf==7.4.0; python_version == "3.15"
+python-docx==1.1.2; python_version != "3.15"
+python-docx==1.2.0; python_version == "3.15"
 openpyxl==3.1.5
-reportlab==4.2.5
-Pillow==10.4.0
-chardet==5.2.0
-PyYAML==6.0.1
+reportlab==4.2.5; python_version != "3.15"
+reportlab==5.1.3; python_version == "3.15"
+Pillow==10.4.0; python_version != "3.15"
+Pillow==13.0.0; python_version == "3.15"
+chardet==5.2.0; python_version != "3.15"
+chardet==7.7.0; python_version == "3.15"
+PyYAML==6.0.1; python_version != "3.15"
+PyYAML==6.0.4; python_version == "3.15"

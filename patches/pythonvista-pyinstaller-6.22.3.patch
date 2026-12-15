@@ -1,0 +1,13 @@
+diff --git a/bootloader/wscript b/bootloader/wscript
+index 08b0009..b782530 100644
+--- a/bootloader/wscript
++++ b/bootloader/wscript
+@@ -616,2 +616,3 @@ def configure(ctx):
+         ctx.env.append_value('DEFINES', '_WIN32_WINNT=0x0601')
++        ctx.env.append_value('DEFINES', 'PSAPI_VERSION=1')
+ 
+@@ -657,3 +658,3 @@ def configure(ctx):
+         if ctx.env.CC_NAME == 'msvc':
+-            ctx.check_libs_msvc('user32 comctl32 kernel32 advapi32 gdi32', mandatory=True)
++            ctx.check_libs_msvc('user32 comctl32 kernel32 advapi32 gdi32 psapi', mandatory=True)
+         else:

@@ -1345,6 +1345,9 @@ class App(tk.Tk):
     def _show_prompt(self, title, description, command, accept_text, callback):
         if self.pending_prompt:
             raise RuntimeError("Já existe uma confirmação pendente.")
+        if not self.current:
+            self.border.pack_configure(expand=False, pady=(0, 12))
+            self.body.pack(before=self.border, fill="both", expand=True, padx=(16, 16), pady=(8, 8))
         frame = tk.Frame(self.text, bg=C["edge"], height=230 if command is not None else 160)
         frame.pack_propagate(False)
         inner = tk.Frame(frame, bg=C["panel"])
@@ -1417,6 +1420,9 @@ class App(tk.Tk):
         self.pending_prompt = None
         prompt["frame"].destroy()
         self._insert("[Permitido]\n" if allowed else "[Não permitido]\n", "tool")
+        if not self.current:
+            self.body.pack_forget()
+            self.border.pack_configure(expand=True, pady=6)
         prompt["callback"](allowed)
 
     def _attach(self):

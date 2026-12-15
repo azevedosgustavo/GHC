@@ -104,7 +104,10 @@ def _run_command(root, executable, arguments, command):
 
 def _python_env():
     env = os.environ.copy()
-    env.pop("PYTHONHOME", None)
+    if getattr(sys, "frozen", False):
+        env["PYTHONHOME"] = os.path.join(os.path.dirname(sys.executable), "python-runtime")
+    else:
+        env.pop("PYTHONHOME", None)
     env.pop("PYTHONPATH", None)
     env["PYTHONNOUSERSITE"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"

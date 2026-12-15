@@ -9,6 +9,7 @@ import io
 import http.client
 import json
 import urllib.error
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "installer"))
@@ -129,7 +130,7 @@ class InstallerTest(unittest.TestCase):
                 self.assertEqual(f.read(), "fallback" if failed else "experimental")
             files = ins.load_manifest(dest)["files"]
             self.assertEqual(os.path.join("python-runtime", "extra.dll") in files, not failed)
-            self.assertIn("3.8.10" if failed else "3.15.2", " ".join(notes))
+            self.assertIn("3.15.3" if failed else "3.15.2", " ".join(notes))
             self.assertFalse(any(name.endswith("-backup") for name in os.listdir(dest)))
 
     def test_runtime_archive_rejects_traversal(self):
@@ -145,6 +146,15 @@ class InstallerTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Integridade"):
                 runtime.download("https://example.invalid/python.zip",
                                  os.path.join(self.tmp, "download"), "0" * 64)
+
+    def test_runtime_preparation_uses_candidate_python_home(self):
+        executable = os.path.join(self.tmp, "python-runtime", "python.exe")
+        with mock.patch.object(runtime.subprocess, "run",
+                               return_value=subprocess.CompletedProcess([], 0)) as run:
+            runtime.run_checked([executable, "-c", "pass"], self.tmp, 60)
+        env = run.call_args.kwargs["env"]
+        self.assertEqual(env["PYTHONHOME"], os.path.dirname(executable))
+        self.assertNotIn("PYTHONPATH", env)
 
     def test_failed_runtime_recovery_preserves_original_backup(self):
         dest = os.path.join(self.tmp, "GHC")
@@ -357,8 +367,11 @@ class InstallerTest(unittest.TestCase):
             with open(os.path.join(output, name + ".exe"), "wb") as f:
                 f.write(b"stub")
 
-        with mock.patch.object(sys, "argv", ["build.py", "--app", app, "--output-dir", self.tmp]), \
+        with mock.patch.object(sys, "argv", ["build.py", "--app", app, "--output-dir", self.tmp,
+                                             "--ucrt-dir", self.tmp]), \
                 mock.patch.object(build, "validate_build_python"), \
+                mock.patch.object(build, "validate_pythonvista_bootloader"), \
+                mock.patch.object(build, "ucrt_files", return_value=[]), \
                 mock.patch.object(build, "pyi", side_effect=fake_pyi), \
                 mock.patch.object(build, "copy_python_runtime"):
             build.main()
@@ -387,6 +400,130 @@ class InstallerTest(unittest.TestCase):
             with open(installed, "rb") as f:
                 self.assertEqual(f.read(), b"customizada")
 
+    def test_app_only_uses_configured_directories_and_skips_installer(self):
+        build = load_build()
+        app = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "app"))
+        work = os.path.join(self.tmp, "custom-build")
+        dist = os.path.join(self.tmp, "custom-dist")
+
+        def fake_pyi(*args):
+            self.assertEqual(args[args.index("--name") + 1], "GHC")
+            output = os.path.join(args[args.index("--distpath") + 1], "GHC")
+            os.makedirs(output)
+            with open(os.path.join(output, "GHC.exe"), "wb") as f:
+                f.write(b"stub")
+
+        args = ["build.py", "--app", app, "--app-only", "--ucrt-dir", self.tmp,
+                "--build-dir", work, "--dist-dir", dist]
+        with mock.patch.object(sys, "argv", args), \
+                mock.patch.object(build, "validate_build_python"), \
+                mock.patch.object(build, "validate_pythonvista_bootloader"), \
+                mock.patch.object(build, "ucrt_files", return_value=[]), \
+                mock.patch.object(build, "pyi", side_effect=fake_pyi) as pyi, \
+                mock.patch.object(build, "copy_python_runtime"):
+            build.main()
+            build.main()
+        self.assertEqual(pyi.call_count, 2)
+        self.assertEqual(len(os.listdir(work)), 2)
+        outputs = os.listdir(dist)
+        self.assertEqual(len(outputs), 2)
+        for output in outputs:
+            self.assertTrue(os.path.isfile(os.path.join(dist, output, "GHC.exe")))
+            self.assertTrue(os.path.isdir(os.path.join(dist, output, "skill")))
+        self.assertFalse(any(name.endswith(".exe") for name in outputs))
+
+    def test_pythonvista_is_required_and_requires_compatibility_dll(self):
+        build = load_build()
+        with mock.patch.object(build.sys, "version_info", (3, 15, 3)), \
+                mock.patch.object(build.struct, "calcsize", return_value=4), \
+                mock.patch.object(build.os.path, "isfile", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "compatibilidade"):
+                build.validate_build_python()
+        with mock.patch.object(build.sys, "version_info", (3, 8, 10)), \
+                mock.patch.object(build.struct, "calcsize", return_value=4), \
+                mock.patch.object(build.os.path, "isfile", return_value=True):
+            with self.assertRaisesRegex(RuntimeError, "3.15.3"):
+                build.validate_build_python()
+        with mock.patch.object(build.sys, "version_info", (3, 15, 3)), \
+                mock.patch.object(build.struct, "calcsize", return_value=4), \
+                mock.patch.object(build.os.path, "isfile", return_value=True):
+            build.validate_build_python()
+
+    def test_pythonvista_build_labels_setup_and_bundles_shim(self):
+        build = load_build()
+        app = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "app"))
+        calls = []
+
+        def fake_pyi(*args):
+            calls.append(args)
+            output = args[args.index("--distpath") + 1]
+            name = args[args.index("--name") + 1]
+            if name == "GHC":
+                output = os.path.join(output, name)
+            os.makedirs(output, exist_ok=True)
+            with open(os.path.join(output, name + ".exe"), "wb") as f:
+                f.write(b"stub")
+
+        args = ["build.py", "--app", app, "--output-dir", self.tmp, "--ucrt-dir", self.tmp]
+        crt = [os.path.join(self.tmp, "ucrtbase.dll")]
+        with mock.patch.object(sys, "argv", args), \
+                mock.patch.object(build, "validate_build_python") as validate, \
+                mock.patch.object(build, "validate_pythonvista_bootloader") as validate_bootloader, \
+                mock.patch.object(build, "ucrt_files", return_value=crt), \
+                mock.patch.object(build, "pyi", side_effect=fake_pyi), \
+                mock.patch.object(build, "copy_python_runtime") as copy_runtime:
+            build.main()
+        validate.assert_called_once_with()
+        validate_bootloader.assert_called_once_with()
+        self.assertEqual(copy_runtime.call_args.args[1], crt)
+        for call in calls:
+            binaries = [call[i + 1] for i, value in enumerate(call) if value == "--add-binary"]
+            self.assertTrue(any("api-ms-win-core-path-l1-1-0.dll" in value for value in binaries))
+            self.assertTrue(any("ucrtbase.dll" in value for value in binaries))
+        self.assertIn("--contents-directory", calls[0])
+        setup_name = os.listdir(os.path.join(self.tmp, "dist"))[0]
+        self.assertIn("-PythonVista-", setup_name)
+        self.assertNotIn("EXPERIMENTAL", setup_name)
+
+    def test_pythonvista_build_rejects_unadapted_bootloader(self):
+        import pefile
+        import PyInstaller
+        build = load_build()
+        pe = mock.Mock()
+        pe.FILE_HEADER.Machine = 0x14c
+        pe.OPTIONAL_HEADER.MajorSubsystemVersion = 6
+        pe.OPTIONAL_HEADER.MinorSubsystemVersion = 0
+        kernel = SimpleNamespace(dll=b"KERNEL32.dll",
+                                 imports=[SimpleNamespace(name=b"K32EnumProcessModules")])
+        pe.DIRECTORY_ENTRY_IMPORT = [kernel]
+        with mock.patch.object(PyInstaller, "__version__", "6.22.3"), \
+                mock.patch.object(pefile, "PE", return_value=pe):
+            with self.assertRaisesRegex(RuntimeError, "não adaptado"):
+                build.validate_pythonvista_bootloader()
+            kernel.imports = []
+            psapi = SimpleNamespace(dll=b"PSAPI.dll",
+                                    imports=[SimpleNamespace(name=b"EnumProcessModules"),
+                                             SimpleNamespace(name=b"GetModuleFileNameExW")])
+            pe.DIRECTORY_ENTRY_IMPORT.append(psapi)
+            build.validate_pythonvista_bootloader()
+
+    def test_ucrt_requires_complete_redistributable(self):
+        build = load_build()
+        with self.assertRaisesRegex(RuntimeError, "incompleta"):
+            build.ucrt_files(self.tmp)
+        names = ["ucrtbase.dll"]
+        names += ["api-ms-win-crt-%s-l1-1-0.dll" % part for part in build.UCRT_COMPONENTS]
+        names += ["api-ms-win-core-%s.dll" % part for part in build.UCRT_CORE_COMPONENTS]
+        header = b"MZ" + b"\0" * 58 + b"\x40\0\0\0" + b"PE\0\0"
+        with mock.patch.object(build.os, "listdir", return_value=names), \
+                mock.patch("builtins.open", side_effect=lambda *args: io.BytesIO(header + b"\x4c\x01")):
+            self.assertEqual(set(build.ucrt_files(self.tmp)),
+                             {os.path.join(self.tmp, name) for name in names})
+        with mock.patch.object(build.os, "listdir", return_value=names), \
+                mock.patch("builtins.open", side_effect=lambda *args: io.BytesIO(header + b"\x64\x86")):
+            with self.assertRaisesRegex(RuntimeError, "não é x86"):
+                build.ucrt_files(self.tmp)
+
     def test_zip_slip(self):
         with zipfile.ZipFile(self.zip, "w") as z:
             z.writestr("../evil.txt", "x")
@@ -409,32 +546,36 @@ class InstallerTest(unittest.TestCase):
     def test_runtime_check_requires_successful_report(self):
         exe = os.path.join(self.tmp, "GHC.exe")
 
-        def run_success(args, **kwargs):
+        def start_success(args, **kwargs):
             self.assertNotIn("PYTHONHOME", kwargs["env"])
             self.assertNotIn("PYTHONPATH", kwargs["env"])
             self.assertEqual(kwargs["cwd"], os.path.dirname(args[2]))
             with open(args[2], "w", encoding="utf-8") as f:
                 f.write("OK")
-            return subprocess.CompletedProcess(args, 0)
+            return mock.Mock(returncode=0)
 
-        with mock.patch.object(ins.subprocess, "run", side_effect=run_success):
+        with mock.patch.object(ins.subprocess, "Popen", side_effect=start_success):
             ins.verify_runtime(exe)
-        with mock.patch.object(ins.subprocess, "run",
-                               return_value=subprocess.CompletedProcess([], 0)):
+        with mock.patch.object(ins.subprocess, "Popen", return_value=mock.Mock(returncode=0)):
             with self.assertRaisesRegex(RuntimeError, "nao produziu"):
                 ins.verify_runtime(exe)
 
-        def run_failure(args, **kwargs):
+        def start_failure(args, **kwargs):
             with open(args[2], "w", encoding="utf-8") as f:
                 f.write("ImportError: biblioteca ausente")
-            return subprocess.CompletedProcess(args, 1)
+            return mock.Mock(returncode=1)
 
-        with mock.patch.object(ins.subprocess, "run", side_effect=run_failure):
+        with mock.patch.object(ins.subprocess, "Popen", side_effect=start_failure):
             with self.assertRaisesRegex(RuntimeError, "biblioteca ausente"):
                 ins.verify_runtime(exe)
-        with mock.patch.object(ins.subprocess, "run", side_effect=subprocess.TimeoutExpired("GHC", 60)):
+        process = mock.Mock(pid=1234)
+        process.wait.side_effect = subprocess.TimeoutExpired("GHC", 60)
+        with mock.patch.object(ins.subprocess, "Popen", return_value=process), \
+                mock.patch.object(ins.subprocess, "call") as terminate_tree:
             with self.assertRaisesRegex(RuntimeError, "60 segundos"):
                 ins.verify_runtime(exe)
+        terminate_tree.assert_called_once()
+        process.kill.assert_called_once()
 
     def test_failed_runtime_check_allows_retry(self):
         dest = os.path.join(self.tmp, "GHC")
@@ -476,6 +617,7 @@ class InstallerTest(unittest.TestCase):
             from harness import tools
             with mock.patch.object(sys, "frozen", True, create=True), \
                     mock.patch.object(sys, "executable", os.path.join(self.tmp, "GHC.exe")):
+                self.assertEqual(tools._python_env()["PYTHONHOME"], destination)
                 output = tools.run_python(self.tmp, """
 import os, sys, docx, openpyxl, reportlab
 from reportlab.pdfgen import canvas
@@ -494,6 +636,15 @@ print("runtime ok")
 """)
             self.assertIn("Codigo de saida: 0", output)
             self.assertIn("runtime ok", output)
+            with open(os.path.join(self.tmp, "workspace_module.py"), "w", encoding="utf-8") as f:
+                f.write("VALUE = 'workspace ok'\n")
+            with open(os.path.join(self.tmp, "workspace_script.py"), "w", encoding="utf-8") as f:
+                f.write("import workspace_module; print(workspace_module.VALUE)\n")
+            with mock.patch.object(sys, "frozen", True, create=True), \
+                    mock.patch.object(sys, "executable", os.path.join(self.tmp, "GHC.exe")):
+                output = tools.run_python_script(self.tmp, "workspace_script.py")
+            self.assertIn("Codigo de saida: 0", output)
+            self.assertIn("workspace ok", output)
             from pypdf import PdfReader
             from docx import Document
             import openpyxl

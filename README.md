@@ -15,8 +15,7 @@ Versões desktop, conforme testes relatados:
 - Windows 8.1
 - Windows 10
 - Windows 11
-
-Windows Server ainda precisam de validação específica e seu suporte depende também da compatibilidade do Python 3.8.
+- Windows Server (requer validação específica).
 
 ## Softwares adicionais necessários
 
@@ -32,8 +31,9 @@ serviço. O instalador, quando disponível, fica na página de
 - **Conversas:** histórico local, conversas temporárias, arquivamento,
   desarquivamento e exclusão.
 - **Anexos:** texto, imagens PNG/JPEG/GIF/WebP, PDF com texto, DOCX e XLSX;
-  colagem de imagens com Ctrl+V e remoção de anexos. Limites de 2 MiB por
-  arquivo e 4 MiB por mensagem.
+  colagem de imagens com Ctrl+V e remoção de anexos. PDFs de até 20 MiB;
+  demais arquivos de até 2 MiB cada e 4 MiB no total. Limite combinado:
+  20 MiB por mensagem.
 - **Pasta de trabalho:** leitura de arquivos e pastas para auxiliar nas
   tarefas; pasta configurável para cópias de anexos permanentes.
 - **Skills:** instruções padrão e locais, descoberta e carregamento sob

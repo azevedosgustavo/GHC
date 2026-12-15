@@ -1,4 +1,4 @@
-"""GHC installer / uninstaller (Tkinter, stdlib only; Python 3.8, Windows Vista SP2+).
+"""GHC installer / uninstaller (Tkinter, stdlib only; PythonVista 3.15.3 x86, Vista SP2+).
 
 Per-user install: no administrator rights needed (shortcuts and the Run key are per-user).
 The same exe is copied to <dir>\\uninstall.exe and run with --uninstall to remove everything.
@@ -25,9 +25,10 @@ from tkinter import filedialog, messagebox, ttk
 import python_runtime
 
 try:
-    from _build_info import VERSION
+    from _build_info import VERSION, RUNTIME_VERSION
 except ImportError:
     VERSION = "dev"
+    RUNTIME_VERSION = "3.15.3"
 
 IS_WIN = sys.platform == "win32"
 if IS_WIN:
@@ -545,9 +546,9 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
             except (OSError, RuntimeError, ValueError, zipfile.BadZipFile,
                     subprocess.SubprocessError) as e:
                 notes.append("Nao foi possivel usar o runtime experimental: %s\n"
-                             "O Python 3.8.10 incluido no setup sera utilizado." % e)
+                             "O Python %s incluido no setup sera utilizado." % (e, RUNTIME_VERSION))
         else:
-            notes.append("Runtime Python instalado: 3.8.10 (incluido no setup).")
+            notes.append("Runtime Python instalado: %s (incluido no setup)." % RUNTIME_VERSION)
 
     if getattr(sys, "frozen", False):
         shutil.copy2(sys.executable, os.path.join(dest, UNINSTALLER))

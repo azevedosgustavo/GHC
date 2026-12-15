@@ -186,6 +186,27 @@ class GuiPromptTest(unittest.TestCase):
         self.app._answer_prompt(True)
         self.assertEqual(self.app.permission_mode, "auto")
 
+    def test_home_auto_confirmation_is_visible_and_does_not_block_send_after_answer(self):
+        self.assertIsNone(self.app.current)
+        self.assertEqual(self.app.body.winfo_manager(), "")
+        self.app.client = mock.Mock()
+        self.app.input.insert("1.0", "Olá")
+        for approved in (False, True):
+            self.app.permission_var.set(self.gui.PERMISSION_LABELS["auto"])
+            self.app._change_permission(None)
+            self.assertEqual(self.app.body.winfo_manager(), "pack")
+            self.assertIsNotNone(self.app.pending_prompt)
+            self.assertEqual(self.app.permission_mode, "chat")
+            self.app._answer_prompt(approved)
+            self.assertIsNone(self.app.pending_prompt)
+            self.assertEqual(self.app.body.winfo_manager(), "")
+            self.assertEqual(self.app.input.get("1.0", "end-1c"), "Olá")
+        self.assertEqual(self.app.permission_mode, "auto")
+        with mock.patch.object(self.gui.threading.Thread, "start") as start:
+            self.app.send_btn.invoke()
+        start.assert_called_once()
+        self.assertIsNotNone(self.app.current)
+
     def test_native_menus_keep_settings_and_conversation_actions_accessible(self):
         self.app.attributes("-alpha", 0.0)
         self.app.deiconify()
@@ -557,6 +578,46 @@ class GuiPromptTest(unittest.TestCase):
         self.assertFalse(os.path.exists(paths[1]))
         self.assertTrue(all(os.path.isfile(p) for p in originals))
         self.assertEqual(self.app.store.chats(), [])
+
+    def test_home_send_pdf_starts_chat_and_preserves_draft_on_pdf_error(self):
+        from pypdf import PdfReader, PdfWriter
+        from pypdf.errors import DependencyError, PyPdfError
+        from reportlab.pdfgen import canvas as pdf_canvas
+
+        path = os.path.join(os.path.dirname(self.files_dir), "teste.pdf")
+        source = io.BytesIO()
+        pdf = pdf_canvas.Canvas(source)
+        pdf.drawString(40, 750, "Texto de teste")
+        pdf.save()
+        writer = PdfWriter()
+        writer.add_page(PdfReader(io.BytesIO(source.getvalue())).pages[0])
+        writer.add_attachment("dados.bin", b"x" * (3 * 1024 * 1024))
+        with open(path, "wb") as f:
+            writer.write(f)
+        self.app.client = mock.Mock()
+        self.app.input.insert("1.0", "Explique")
+        self.app._attachments().append(path)
+        self.app._update_attachments()
+        for error in (DependencyError("criptografia indisponível"), PyPdfError("PDF inválido")):
+            with mock.patch.object(attachments, "PdfReader", side_effect=error), \
+                    mock.patch.object(self.gui.messagebox, "showerror") as showerror, \
+                    mock.patch.object(self.gui.threading.Thread, "start") as start:
+                self.app.send_btn.invoke()
+            showerror.assert_called_once()
+            self.assertIn(str(error), showerror.call_args.args[1])
+            start.assert_not_called()
+            self.assertIsNone(self.app.current)
+            self.assertEqual(self.app.input.get("1.0", "end-1c"), "Explique")
+            self.assertEqual(self.app._attachments(), [path])
+        with mock.patch.object(self.gui.threading.Thread, "start") as start:
+            self.app.send_btn.invoke()
+        start.assert_called_once()
+        self.assertIn("Texto de teste", self.app.current["messages"][-1]["content"][1]["text"])
+        ref = self.app.current["files"][0]
+        saved = os.path.join(ref["root"], "attachments", ref["chat"], ref["name"])
+        with open(path, "rb") as original, open(saved, "rb") as copy:
+            self.assertEqual(original.read(), copy.read())
+        self.assertEqual(self.app._attachments(), [])
 
     @unittest.skipUnless(sys.platform == "win32", "área de transferência Windows")
     def test_paste_clipboard_image_is_sent_and_managed_as_an_attachment(self):
@@ -1266,6 +1327,32 @@ class AttachmentsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "20 MiB"):
                 make_content("", [path])
 
+    def test_large_pdf_is_extracted_and_total_limits_are_enforced(self):
+        from pypdf import PdfReader, PdfWriter
+        from reportlab.pdfgen import canvas as pdf_canvas
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "documento.pdf")
+            source = io.BytesIO()
+            pdf = pdf_canvas.Canvas(source)
+            pdf.drawString(40, 750, "Conteudo PDF maior")
+            pdf.save()
+            writer = PdfWriter()
+            writer.add_page(PdfReader(io.BytesIO(source.getvalue())).pages[0])
+            writer.add_attachment("dados.bin", b"x" * (3 * 1024 * 1024))
+            with open(path, "wb") as f:
+                writer.write(f)
+            blocks, files = attachments.prepare_content("Leia", [path])
+            self.assertGreater(len(files[0]["data"]), 2 * 1024 * 1024)
+            self.assertIn("Conteudo PDF maior", blocks[1]["text"])
+            with mock.patch.object(attachments, "MAX_MESSAGE_BYTES", os.path.getsize(path)):
+                with self.assertRaisesRegex(ValueError, "juntos excedem 20 MiB"):
+                    make_content("", [path, path])
+            with open(path, "ab") as f:
+                f.truncate(20 * 1024 * 1024 + 1)
+            with self.assertRaisesRegex(ValueError, "PDF excede 20 MiB"):
+                make_content("", [path])
+
     def test_text_and_image_are_included(self):
         with tempfile.TemporaryDirectory() as d:
             text = os.path.join(d, "example.txt")
@@ -1289,6 +1376,11 @@ class AttachmentsTest(unittest.TestCase):
                 make_content("", [path])
             with open(path, "wb") as f:
                 f.write(b"x" * (2 * 1024 * 1024 + 1))
+            with self.assertRaisesRegex(ValueError, "2 MiB"):
+                make_content("", [path])
+            path = os.path.join(d, "imagem.pdf")
+            with open(path, "wb") as f:
+                f.write(b"\x89PNG\r\n\x1a\n" + b"x" * (2 * 1024 * 1024))
             with self.assertRaisesRegex(ValueError, "2 MiB"):
                 make_content("", [path])
 
@@ -1483,6 +1575,16 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(urlopen.call_args.args[0].full_url,
                          "https://api.github.com/repos/azevedosgustavo/GHC/releases/latest")
 
+    def test_prerelease_tag_is_not_accepted_as_an_update(self):
+        release = self.release()
+        release["tag_name"] = "v0.2.0-rc.1"
+        release["prerelease"] = True
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(release).encode()
+        with mock.patch.object(updates.urllib.request, "urlopen", return_value=response):
+            with self.assertRaisesRegex(ValueError, "Versão não reconhecida"):
+                updates.check_latest()
+
     def test_license_link_comes_from_github_and_is_missing_until_nonempty(self):
         response = mock.MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps({
@@ -1567,6 +1669,43 @@ class AgentPermissionsTest(unittest.TestCase):
             {"role": "assistant", "content": "done"},
         ]
         return client
+
+    def test_windows_python_preference_is_ephemeral_and_preserves_chat_policy(self):
+        from harness import agent
+        for version, mode, expected in (((6, 0), "manual", "Windows Vista"),
+                                        ((6, 1), "auto", "Windows 7"),
+                                        ((6, 1), "chat", None),
+                                        ((6, 2), "manual", "geral"),
+                                        ((6, 3), "auto", "geral"),
+                                        ((10, 0), "auto", "geral")):
+            with self.subTest(version=version, mode=mode):
+                client = mock.Mock()
+                client.complete.return_value = {"role": "assistant", "content": "ok"}
+                messages = [{"role": "system", "content": "instruções"},
+                            {"role": "user", "content": "olá"}]
+                info = mock.Mock(platform_version=version + (0,))
+                with mock.patch.object(agent.sys, "platform", "win32"), \
+                        mock.patch.object(agent.sys, "getwindowsversion", return_value=info, create=True):
+                    self.assertTrue(run_agent(client, messages, ".", mode=mode))
+                request = client.complete.call_args.args[0]
+                instructions = [m["content"] for m in request if m["role"] == "system"]
+                preferred = [s for s in instructions if "prefira run_python" in s]
+                if expected:
+                    self.assertEqual(len(preferred), 1)
+                    self.assertIn("PowerShell e CMD", preferred[0])
+                    self.assertIn("Windows 10 e 11, PowerShell pode ser a melhor", preferred[0])
+                    self.assertIn("sem exigir Python primeiro", preferred[0])
+                    if expected == "geral":
+                        self.assertNotIn("limitações do PowerShell", preferred[0])
+                    else:
+                        self.assertIn(expected, preferred[0])
+                        self.assertIn("limitações do PowerShell", preferred[0])
+                    self.assertIn("permissões", preferred[0])
+                else:
+                    self.assertEqual(preferred, [])
+                self.assertEqual(messages[0]["content"], "instruções")
+                if mode == "chat":
+                    self.assertTrue(any("não chame ferramenta alguma" in s for s in instructions))
 
     def test_chat_blocks_even_unadvertised_command(self):
         client = self.client()

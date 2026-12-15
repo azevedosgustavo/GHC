@@ -1,0 +1,6 @@
+-r ../app/requirements.txt
+pyinstaller==6.22.3
+lxml==6.2.1
+et-xmlfile==2.0.0
+typing-extensions==4.16.0
+charset-normalizer==3.5.3

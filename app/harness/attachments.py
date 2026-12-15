@@ -15,10 +15,12 @@ from docx.text.paragraph import Paragraph
 from lxml.etree import XMLSyntaxError
 from openpyxl.utils.exceptions import InvalidFileException
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf.errors import DependencyError, PyPdfError
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_BYTES = 4 * 1024 * 1024
+MAX_PDF_BYTES = 20 * 1024 * 1024
+MAX_MESSAGE_BYTES = 20 * 1024 * 1024
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 MAX_TEXT_CHARS = 500000
 MAX_CELLS = 20000
@@ -128,7 +130,7 @@ def _extract_document(data, ext):
         if not body.strip():
             raise ValueError("Documento não contém texto extraível.")
         return body
-    except (PdfReadError, zipfile.BadZipFile, PackageNotFoundError, XMLSyntaxError,
+    except (DependencyError, PyPdfError, zipfile.BadZipFile, PackageNotFoundError, XMLSyntaxError,
             InvalidFileException, KeyError) as e:
         raise ValueError("Não foi possível ler o documento: %s" % e) from e
 
@@ -137,20 +139,31 @@ def prepare_content(text, paths):
     blocks = [{"type": "text", "text": text}]
     files = []
     total = 0
+    other_total = 0
     for path in paths:
         if isinstance(path, dict):
             name, data = path.get("name"), path.get("data")
             if not isinstance(name, str) or not name or not isinstance(data, bytes) or not _image_type(data):
                 raise ValueError("Imagem colada inválida.")
+            is_pdf = False
         else:
             name = os.path.basename(path)
             with open(path, "rb") as f:
-                data = f.read(MAX_FILE_BYTES + 1)
-        if len(data) > MAX_FILE_BYTES:
+                header = f.read(12)
+                is_pdf = os.path.splitext(name)[1].lower() == ".pdf" and not _image_type(header)
+                limit = MAX_PDF_BYTES if is_pdf else MAX_FILE_BYTES
+                data = header + f.read(max(0, limit + 1 - len(header)))
+        if is_pdf and len(data) > MAX_PDF_BYTES:
+            raise ValueError("PDF excede 20 MiB: %s" % name)
+        if not is_pdf and len(data) > MAX_FILE_BYTES:
             raise ValueError("Arquivo excede 2 MiB: %s" % name)
         total += len(data)
-        if total > MAX_TOTAL_BYTES:
-            raise ValueError("Os anexos juntos excedem 4 MiB.")
+        if not is_pdf:
+            other_total += len(data)
+            if other_total > MAX_TOTAL_BYTES:
+                raise ValueError("Os anexos que não são PDF juntos excedem 4 MiB.")
+        if total > MAX_MESSAGE_BYTES:
+            raise ValueError("Os anexos juntos excedem 20 MiB.")
         name = os.path.basename(name).replace("\n", " ").replace("\r", " ")
         block_index = len(blocks)
         image_type = _image_type(data)

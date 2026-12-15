@@ -2,6 +2,7 @@ name: build
 
 on:
   push:
+    branches: ["v0.2.0"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -10,23 +11,72 @@ permissions:
 
 jobs:
   windows:
-    runs-on: windows-latest
-    timeout-minutes: 20
+    runs-on: windows-2022
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.8"
-          architecture: x86
-      - run: python -m pip install pyinstaller==5.13.2 -r app/requirements.txt
+      - name: Install PythonVista x86
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'pythonvista-3.15.3-x86.exe'
+          $pythonDir = Join-Path $env:RUNNER_TEMP 'pythonvista'
+          Invoke-WebRequest 'https://github.com/adang1345/PythonVista/releases/download/v3.15.3/python-3.15.3-full.exe' -OutFile $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne '88a28c3c41b93dc053e79804429b8700f891356cd8d776a864c6c3726878c203') { throw 'PythonVista SHA-256 mismatch' }
+          $process = Start-Process $installer -ArgumentList '/quiet', 'InstallAllUsers=0', "TargetDir=$pythonDir", 'Include_tcltk=1', 'Include_pip=1', 'Include_launcher=0', 'Include_test=0', 'PrependPath=0' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "PythonVista installer failed: $($process.ExitCode)" }
+          $python = Join-Path $pythonDir 'python.exe'
+          & $python -c "import sys,struct,tkinter; assert sys.version_info[:3] == (3,15,3) and struct.calcsize('P') == 4; print(sys.version)"
+          if ($LASTEXITCODE -ne 0) { throw 'PythonVista validation failed' }
+          "GHC_PYTHON=$python" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Install dependencies
+        shell: pwsh
+        env:
+          PYYAML_FORCE_LIBYAML: "0"
+        run: |
+          & $env:GHC_PYTHON -m pip install --no-binary PyYAML PyYAML==6.0.4
+          if ($LASTEXITCODE -ne 0) { throw 'PyYAML installation failed' }
+          & $env:GHC_PYTHON -m pip install -r installer\requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          & $env:GHC_PYTHON -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+      - name: Build patched PyInstaller bootloader
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'pyinstaller-6.22.3.tar.gz'
+          Invoke-WebRequest 'https://files.pythonhosted.org/packages/63/41/f90302845945abd4ed647933ff5ee7c6ac93983187be67f897b6cb613331/pyinstaller-6.22.3.tar.gz' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '05eb2f5615503e72939a7224d68b4aff572c6b0438ee4a17d0a4b481f399362d') { throw 'PyInstaller source SHA-256 mismatch' }
+          tar -xzf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller source extraction failed' }
+          $source = Join-Path $env:RUNNER_TEMP 'pyinstaller-6.22.3'
+          git -C $source apply "$env:GITHUB_WORKSPACE\patches\pythonvista-pyinstaller-6.22.3.patch"
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller patch failed' }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'Visual Studio C++ tools not found' }
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
+          $bootloader = Join-Path $source 'bootloader'
+          & $env:ComSpec /d /s /c "call `"$vcvars`" x86 >nul && cd /d `"$bootloader`" && `"$env:GHC_PYTHON`" waf all --target-arch=32bit"
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller bootloader build failed' }
+          "PYTHONPATH=$source" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Locate Universal CRT x86
+        shell: pwsh
+        run: |
+          $redist = "${env:ProgramFiles(x86)}\Windows Kits\10\Redist"
+          $ucrt = Join-Path $redist '10.0.22621.0\ucrt\DLLs\x86'
+          if (!(Test-Path -LiteralPath $ucrt -PathType Container)) { throw "Universal CRT x86 not found: $ucrt" }
+          "GHC_UCRT=$ucrt" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Unit tests
         env:
           PYTHONPATH: app
         run: |
-          python -m unittest discover app/tests
-          python -m unittest discover installer/tests
+          & $env:GHC_PYTHON -m unittest discover -s app\tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:GHC_PYTHON -m unittest discover -s installer\tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build
-        run: python installer/build.py --app app
+        run: |
+          & $env:GHC_PYTHON installer\build.py --app app --ucrt-dir $env:GHC_UCRT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Smoke test (install, launch, uninstall)
         shell: pwsh
         timeout-minutes: 8
@@ -63,10 +113,8 @@ jobs:
         run: |
           New-Item -ItemType Directory out | Out-Null
           $setupExe = (Get-ChildItem installer\dist\GHC-Setup-v*.exe | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
-          $payload = (Get-ChildItem installer\build -Filter payload.zip -Recurse | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
-          if (!$setupExe -or !$payload) { throw "Build outputs not found" }
+          if (!$setupExe) { throw "Setup not found" }
           Copy-Item $setupExe out\GHC-Setup.exe
-          Copy-Item $payload out\GHC-portable.zip
       - uses: actions/upload-artifact@v4
         with:
           name: ghc
@@ -78,6 +126,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:GITHUB_REF_NAME
+          $versionSource = Get-Content app\harness\__init__.py -Raw
+          if ($versionSource -notmatch '__version__\s*=\s*"(\d+\.\d+\.\d+)"') { throw "Application version not found" }
+          $appVersion = $Matches[1]
+          if ($tag -notmatch "^v$([regex]::Escape($appVersion))(-.+)?$") { throw "Tag $tag does not match application version $appVersion" }
           $notesFile = ".github\release-notes\$tag.md"
           if (!(Test-Path -LiteralPath $notesFile)) { throw "Release notes not found: $notesFile" }
-          gh release create $tag out/GHC-Setup.exe out/GHC-portable.zip --title "GHC $tag" --notes-file $notesFile
+          $arguments = @('release', 'create', $tag, 'out/GHC-Setup.exe', '--title', "GHC $tag", '--notes-file', $notesFile)
+          if ($tag -match '^v\d+\.\d+\.\d+-.+') { $arguments += '--prerelease' }
+          gh @arguments

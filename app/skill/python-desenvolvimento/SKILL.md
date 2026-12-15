@@ -30,6 +30,14 @@ autorização explícita do usuário.
 
 ## Compatibilidade e segurança
 
+- Para uma instalação **completa e separada** de desenvolvimento, prefira a
+  matriz oficial: Vista SP2, Python 3.5; Windows 7 e 8, Python 3.8; Windows 8.1,
+  Python 3.11; Windows 10 ou superior, a versão estável oficial mais recente
+  compatível com o Windows e a arquitetura. Confirme na python.org o instalador
+  completo disponível, seus pré-requisitos e as dependências antes de propor ou
+  instalar; nem toda versão de manutenção tem instalador Windows.
+- Python 3.5 e 3.8 estão fora de suporte; verifique também a situação do 3.11,
+  os riscos, certificados e compatibilidade de pacotes.
 - Python 3.8 é a última série oficialmente compatível com Windows 7; Python 3.9
   requer Windows 8.1 ou posterior. O Python 3.8 está fora de suporte e não recebe
   correções de segurança. Python 3.8.10 foi a última versão dessa série com
@@ -141,6 +149,8 @@ pacotes nem sempre são compatíveis com Python 3.8 ou Windows 7.
   apenas se o usuário autorizar a remoção; registre o que foi removido.
 
 Referências: https://docs.python.org/3.9/using/windows.html ,
+https://docs.python.org/3.5/using/windows.html ,
+https://docs.python.org/3.11/using/windows.html ,
 https://www.python.org/downloads/release/python-3810/ ,
 https://pyinstaller.org/en/v5.13.2/requirements.html e
 https://pip.pypa.io/en/stable/installation/ .

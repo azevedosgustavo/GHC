@@ -5,12 +5,19 @@ description: Escolha ferramentas para criar ou executar arquivos, código Python
 
 # Habilidade padrão do GHC — seleção de ferramenta de execução
 
-Avalie a tarefa e use a ferramenta apropriada; não execute código se não for
-necessário. Prefira run_python para código Python e processamento de dados, e
-run_python_script para arquivos Python existentes com argumentos. Use
-run_powershell para administração e automação do Windows que dependam de
-PowerShell; use run_cmd para comandos nativos do cmd, arquivos batch e
-ferramentas que dependam dele.
+Avalie a tarefa; não execute código se não for necessário. Em qualquer Windows,
+o runtime Python separado do GHC é a base preferencial de execução: prefira
+run_python ou run_python_script para comandos e tarefas que possam ser realizados
+por Python. Não dependa do Python no PATH.
+
+No Windows Vista e no Windows 7, essa preferência é especialmente importante
+devido às limitações do PowerShell dessas versões. No Windows 10 e 11, PowerShell
+pode ser a melhor escolha para comandos e administração do Windows; avalie a
+tarefa em vez de exigir Python primeiro. Em qualquer Windows, use PowerShell ou
+CMD quando forem mais adequados ou necessários; eles não são proibidos. Confira
+a versão e os comandos disponíveis no PowerShell. Não repita
+automaticamente uma ação com efeitos externos após falha: verifique seu
+resultado antes de tentar outra ferramenta. As permissões continuam obrigatórias.
 
 Se o usuário pedir uma ação que altere a máquina fora da conversa — por
 exemplo, abrir um aplicativo ou arquivo, executar um comando ou script, criar

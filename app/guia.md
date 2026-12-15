@@ -2,12 +2,12 @@
 
 Para uma apresentação rápida do projeto, consulte o [README principal](../README.md).
 
-Cliente desktop experimental para conversar com o GitHub Copilot no Windows,
-com interface Tkinter, cliente de terminal e instalador. O funcionamento do GHC
-do Windows Vista SP2 ao Windows 11 foi relatado pelo usuário. A compatibilidade
-com a API atual do Copilot, modelos específicos e os componentes de cada máquina
-precisa ser validada no ambiente de destino; os testes automatizados não
-comprovam essas integrações.
+Cliente desktop para conversar com o GitHub Copilot no Windows, com interface
+Tkinter, cliente de terminal e instalador. O usuário confirmou que o build
+PythonVista funciona no Windows Vista SP2 de 32 bits. A issue #66 ainda pede
+validação específica em outras versões e dos componentes e fluxos listados nela;
+o funcionamento da API atual do Copilot e de modelos específicos também depende
+do ambiente de destino.
 
 ## Funcionalidades
 
@@ -36,8 +36,9 @@ comprovam essas integrações.
   haver alternativa disponível, e não há garantia de que o modelo alternativo
   seja mais recente ou tenha o mesmo custo.
 - Anexos de texto UTF-8, imagens PNG/JPEG/GIF/WebP, PDF com texto, Word DOCX
-  e Excel XLSX. Cada arquivo pode ter até 2 MiB e os anexos de uma mensagem,
-  até 4 MiB; há limites adicionais de extração. PDFs digitalizados precisam de
+  e Excel XLSX. Cada PDF pode ter até 20 MiB; os demais arquivos, até 2 MiB
+  cada e 4 MiB no total. O conjunto de anexos pode ter até 20 MiB por mensagem;
+  há limites adicionais de extração. PDFs digitalizados precisam de
   OCR, não disponível; `.doc` e `.xls` antigos não são suportados. Imagens
   exigem suporte multimodal pelo modelo e pela API. Os anexos podem ser
   removidos da conversa; o original selecionado não é alterado. No Windows,
@@ -87,6 +88,12 @@ comprovam essas integrações.
   **Piloto automático**. O padrão inicial é Somente bate-papo; definir Piloto
   automático como padrão exige confirmação explícita.
 - Execução de código Python e arquivos `.py`, além de CMD e PowerShell.
+  Em todas as versões do Windows, o agente é orientado a preferir o runtime
+  Python do GHC quando adequado, usando PowerShell e CMD quando apropriados.
+  No Vista e Windows 7, essa preferência é reforçada pelas limitações do
+  PowerShell; no Windows 10 e 11, PowerShell pode ser mais adequado para
+  comandos e administração do Windows. A escolha depende do modelo e não é um
+  fallback automático.
   A habilidade padrão de seleção de execução orienta o modelo a escolher a
   ferramenta apropriada para cada tarefa; é uma orientação ao modelo, não uma
   garantia de que ele sempre escolherá a melhor ferramenta.
@@ -192,19 +199,25 @@ garantia de acesso ou de disponibilidade dos modelos.
 
 ## Executar a partir do código
 
-Requer Python com Tkinter. O alvo do projeto é Python 3.8 de 32 bits no Windows 7;
-o Python 3.8 está fora de suporte. O uso de um sistema operacional sem suporte
-apresenta riscos de segurança e pode impedir conexões TLS ou instalações.
+Requer Python com Tkinter. O interpretador oficial de desenvolvimento e build
+do GHC é PythonVista 3.15.3 x86. PythonVista é usado pelo build e não precisa
+ser instalado globalmente nas máquinas de destino. O uso de um sistema
+operacional sem suporte apresenta riscos de segurança e pode impedir conexões
+TLS ou instalações.
 É necessária uma conta com acesso ao Copilot e conexão com o GitHub.
 
-No PowerShell, na raiz do repositório:
+No PowerShell, na raiz do repositório, usando o PythonVista instalado:
 
 ```powershell
 cd app
-python -m pip install -r requirements.txt
-python -m harness --root C:\projeto
-python -m harness --cli --root C:\projeto
+$py = "C:\Python\PythonVista-3.15.3\python.exe"
+& $py -m pip install -r requirements.txt
+& $py -m harness --root C:\projeto
+& $py -m harness --cli --root C:\projeto
 ```
+
+Ajuste o caminho do interpretador conforme a instalação. O manifesto seleciona
+as versões de bibliotecas para Python 3.15; ele não instala o PythonVista.
 
 No terminal, `--mode manual` exige aprovação por comando e `--mode auto`
 ativa execução automática; o padrão é `--mode chat`. Comandos do chat de
@@ -246,17 +259,18 @@ No Windows 8.1 ou superior, o setup oferece a opção desmarcada **Usar a
 última versão do Python Runtime disponível para seu sistema operacional
 (Experimental)**. Com ela ativada, o instalador baixa o Python oficial x86 e
 instala suas bibliotecas em uma área temporária; o runtime só é substituído
-após validação. Uma falha é informada e mantém o Python 3.8.10 do pacote.
+após validação. Uma falha é informada e mantém o runtime incluído no pacote
+(PythonVista 3.15.3 x86).
 Em modo silencioso, ative a opção com `--experimental-runtime`; a opção não é
 permitida em sistemas anteriores ao Windows 8.1. Isso não altera o Python
-empacotado no GHC.exe nem o Python instalado no sistema.
+empacotado no GHC.exe nem o Python global.
 
 | Sistema | Runtime separado |
 | --- | --- |
-| Vista SP2, Windows 7 e 8 | Python 3.8.10 incluído no setup. |
+| Vista SP2, Windows 7 e 8 | Runtime incluído no setup. |
 | Windows 8.1, opção experimental | Python 3.13.17 x86. |
 | Windows 10 e 11, opção experimental | Python 3.15.2 x86. |
-| Windows 8.1 ou superior, opção desmarcada | Python 3.8.10 incluído no setup. |
+| Windows 8.1 ou superior, opção desmarcada | Runtime incluído no setup. |
 
 As versões experimentais e seus SHA-256 são fixados no instalador e precisam
 ser atualizados com o projeto; não há consulta automática por novas versões.
@@ -265,26 +279,69 @@ e do pip tem SHA-256 verificado; as bibliotecas são baixadas do PyPI por HTTPS.
 Windows Server não tem runtime experimental selecionado nesta matriz.
 O modo experimental exige rede e TLS compatíveis, pacotes binários disponíveis
 e testes no Windows de destino; não é uma certificação de compatibilidade.
-O Python 3.8 está fora de suporte e não recebe correções de segurança.
+O runtime separado usa seu próprio diretório como `PYTHONHOME`, evitando que
+outra instalação de Python registrada no Windows forneça bibliotecas
+incompatíveis. Scripts ainda podem importar módulos de sua pasta de trabalho.
+Esse runtime alternativo não substitui o runtime separado incluído no setup.
 
 O Windows precisa ter os pré-requisitos adequados à sua versão, incluindo
 componentes de runtime e TLS; o instalador não instala atualizações do sistema
-nem configura certificados ou conectividade. Na máquina de compilação,
-use Windows, Python 3.8.10 x86 e PyInstaller 5.13.2:
+nem configura certificados ou conectividade. A issue #66 registra a necessidade
+da KB3063858 (ou KB2533623) para Vista SP2, Windows 7 SP1 e versões Server
+relacionadas; o usuário confirmou o funcionamento do GHC no Vista SP2 x86.
+Não generalize esse resultado para Windows 7 ou Server. A issue também acompanha
+testes pendentes de Tkinter, Pillow, SSL/TLS, PDF/DOCX/XLSX, SQLite, DPAPI,
+WOW64/inventário de aplicativos, sandbox e APIs Aero/DWM.
+
+O workflow de release compila com PythonVista e publica somente o setup, com os
+dois runtimes incluídos. Não há publicação de ZIP de runtime nem da pasta
+portátil do GHC. A execução configurada do workflow, por si só, não prova uma
+release publicada; confirme a execução do Actions e os assets da release.
+
+Use o [instalador oficial do PythonVista 3.15.3](https://github.com/adang1345/PythonVista/releases/tag/v3.15.3)
+e sua [documentação de compilação](https://github.com/adang1345/PythonVista/blob/master/Notes.md).
+
+O build oficial usa PyInstaller 6.22.3 com um bootloader x86 recompilado para usar
+`PSAPI_VERSION=1` e `psapi.lib`, conforme o patch
+`patches/pythonvista-pyinstaller-6.22.3.patch`, aplicado ao código-fonte
+correspondente do PyInstaller. Compile o bootloader x86 com as ferramentas C++
+do Visual Studio e `python waf all --target-arch=32bit` na pasta `bootloader`.
+O build verifica as importações do bootloader; isso não comprova compatibilidade
+com o Vista. Aponte `PYTHONPATH` para a raiz do código-fonte com o bootloader
+adaptado antes de executar:
 
 ```powershell
-py -3.8-32 -m pip install pyinstaller==5.13.2
-py -3.8-32 -m pip install -r app\requirements.txt
-py -3.8-32 installer\build.py --app app
+$py = "C:\Python\PythonVista-3.15.3\python.exe"
+$ucrt = "C:\Program Files (x86)\Windows Kits\10\Redist\10.0.22621.0\ucrt\DLLs\x86"
+$env:PYTHONPATH = "C:\caminho\para\pyinstaller-6.22.3"
+$env:PYYAML_FORCE_LIBYAML = "0"
+& $py -m pip install -r installer\requirements.txt
+& $py installer\build.py --app app --ucrt-dir $ucrt
 ```
 
-Cada build guarda um instalador com versão e data em `installer\dist`, sem
-substituir os anteriores, e cria uma pasta própria em `installer\build`. Verifique o pacote em
-um Windows 7 SP1 real, incluindo os requisitos de runtime/TLS, antes de distribuí-lo.
-Para usar outra localização, informe `--output-dir C:\caminho\para\saida`;
-as subpastas `build` e `dist` também preservam os arquivos existentes.
-O fluxo do GitHub Actions gera instalador e ZIP portátil quando executado; não
-implica que uma release ou teste em Windows 7 já exista.
+Para builds locais, copie `.env.example` para `.env` na raiz e ajuste os
+caminhos do PythonVista, do código-fonte do PyInstaller com bootloader adaptado
+e da Universal CRT. O arquivo `.env` é local e não deve ser versionado;
+`GHC_BUILD_DIR` e `GHC_DIST_DIR` aceitam caminhos absolutos ou relativos à raiz.
+Por padrão usam `installer\build` e `installer\dist`. Os scripts não instalam
+dependências nem compilam o bootloader; prepare-os conforme as instruções acima.
+
+```powershell
+.\scripts\build-ghc.ps1        # GHC com runtime e skills, sem setup
+.\scripts\build-installer.ps1  # GHC e setup completo
+```
+
+O GHC é colocado em uma pasta exclusiva dentro de `dist`; o setup recebe nome
+exclusivo. Ambos os comandos exibem o caminho final e preservam builds anteriores.
+O setup final inclui o sufixo `PythonVista` no nome; verifique-o como indicado
+nesta seção.
+
+O build inclui a DLL de compatibilidade fornecida com PythonVista e as DLLs
+redistribuíveis x86 da Universal CRT do Windows SDK em cada executável e no
+runtime separado; o caminho do SDK pode variar. A adaptação de PyInstaller
+direciona as chamadas de enumeração de módulos para `PSAPI.dll`, evitando
+imports incompatíveis no Vista.
+Esse patch é específico do PyInstaller 6.22.3 e não altera PythonVista.
 
 ## Testes
 

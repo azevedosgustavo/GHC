@@ -90,7 +90,7 @@ def extract_runtime(archive, destination):
 
 def run_checked(command, cwd, timeout):
     env = os.environ.copy()
-    env.pop("PYTHONHOME", None)
+    env["PYTHONHOME"] = os.path.dirname(os.path.abspath(command[0]))
     env.pop("PYTHONPATH", None)
     env["PYTHONNOUSERSITE"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
@@ -123,6 +123,7 @@ def prepare_runtime(version, workspace, log):
     # Without the isolated ._pth file Python retains normal script and workspace imports.
     pth = os.path.join(runtime, "python%s._pth" % "".join(release.split(".")[:2]))
     os.remove(pth)
+    os.makedirs(os.path.join(runtime, "Lib"), exist_ok=True)
     executable = os.path.join(runtime, "python.exe")
     download(PIP_URL, wheel, PIP_SHA256)
     log("Instalando bibliotecas do runtime experimental...")
