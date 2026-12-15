@@ -216,7 +216,9 @@ def main():
     pyi("--onefile", "--noconsole", "--name", "GHC-Setup", "--distpath", setup_dist,
         "--workpath", os.path.join(build, "work-setup"), "--specpath", build,
         "--paths", build, "--hidden-import", "_build_info",
-        "--add-data", payload + os.pathsep + ".", *icon, *shim,
+        "--add-data", payload + os.pathsep + ".",
+        "--add-data", os.path.join(HERE, "installer", "locales") + os.pathsep + "locales",
+        *icon, *shim,
         os.path.join(HERE, "installer", "installer.py"))
     setup_version = __version__ + "-PythonVista"
     result = publish_setup(os.path.join(setup_dist, "GHC-Setup.exe"), dist, setup_version)

@@ -50,19 +50,21 @@ serviço. O instalador, quando disponível, fica na página de
   disponível, bandeja do sistema e operação em segundo plano.
 - **Sobre e ajuda:** o botão `? Sobre` mostra as versões do Windows e do GHC,
   consulta a última release no GitHub e reúne links para o manual, suporte, site
-  e repositório. O link de licença só é habilitado quando um `LICENSE.md` com
+  e repositório. O link de licença só é habilitado quando um `License.md` com
   conteúdo estiver publicado no GitHub.
 - **Configurações:** modelo, instruções pessoais, limite de contexto, fontes,
   navegador, pasta de arquivos e modo de permissão.
 - **Instalador:** requer Windows Vista SP2 ou superior, cria um inventário
   inicial de aplicativos instalados e oferece, a partir do Windows 8.1, um
-  runtime Python mais recente como opção experimental.
+  runtime Python mais recente como opção experimental. Na branch v0.2.0, o
+  setup e o desinstalador também usam português ou inglês; no Vista SP2 e
+  Windows 7, o setup pode oferecer o download opcional do Supermium.
 - **Terminal:** cliente de linha de comando como alternativa à interface gráfica.
 - **Atualizações:** consulta manual de releases e download do instalador pelo
   tray; o instalador é executado manualmente. Após instalar uma atualização,
   o setup apresenta o changelog da release do GitHub quando disponível. Se não
   conseguir acessar o GitHub ou não houver changelog, a instalação continua
-  normalmente e informa somente que o GHC foi atualizado.
+  normalmente e informa que o GHC foi atualizado, junto de eventuais avisos.
 
 Comandos não são isolados: no modo Manual exigem confirmação e no Piloto
 automático podem executar sem confirmação individual. O modo Somente bate-papo

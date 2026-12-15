@@ -10,7 +10,8 @@ import urllib.request
 from . import __version__
 
 API = "https://api.github.com/repos/azevedosgustavo/GHC/releases/latest"
-LICENSE_API = "https://api.github.com/repos/azevedosgustavo/GHC/contents/LICENSE.md"
+LICENSE_FILE = "License.md"
+LICENSE_API = "https://api.github.com/repos/azevedosgustavo/GHC/contents/" + LICENSE_FILE
 MAX_RELEASE_BYTES = 2 * 1024 * 1024
 MAX_LICENSE_METADATA_BYTES = 128 * 1024
 MAX_SETUP_BYTES = 500 * 1024 * 1024
@@ -59,7 +60,7 @@ def license_document_url():
     if len(data) > MAX_LICENSE_METADATA_BYTES:
         raise ValueError("Resposta da licença excede o limite.")
     document = json.loads(data.decode("utf-8"))
-    if not isinstance(document, dict) or document.get("path") != "LICENSE.md":
+    if not isinstance(document, dict) or document.get("path") != LICENSE_FILE:
         raise ValueError("Resposta da licença inválida.")
     if document.get("type") != "file":
         return None
@@ -72,7 +73,7 @@ def license_document_url():
     parsed = urllib.parse.urlsplit(url) if isinstance(url, str) else None
     if (parsed is None or parsed.scheme != "https" or parsed.netloc != "github.com" or
             not parsed.path.startswith("/azevedosgustavo/GHC/blob/") or
-            not parsed.path.endswith("/LICENSE.md") or parsed.query or parsed.fragment):
+            not parsed.path.endswith("/" + LICENSE_FILE) or parsed.query or parsed.fragment):
         raise ValueError("Endereço da licença no GitHub inválido.")
     return url
 

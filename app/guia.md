@@ -26,9 +26,12 @@ do ambiente de destino.
   no modo automático a decisão ocorre ao enviar a mensagem. A disponibilidade
   depende da conta e da API.
 - O catálogo é consultado após o login para a conta atual e salvo por provedor.
-  Só são apresentados modelos de chat que anunciam suporte ao endpoint usado
-  pelo GHC, sem bloqueio explícito de política ou ferramentas. Modelos exclusivos
-  de outras APIs do Copilot não são suportados pelo GHC. A consulta usa uma API
+  São apresentados modelos de chat que anunciam suporte ao endpoint usado pelo
+  GHC, sem bloqueio explícito de política ou ferramentas. Há uma exceção para
+  o GPT-4o quando o catálogo o oculta e omite os endpoints, mas informa suporte
+  a ferramentas: uma conta Free testada aceitou chat nesse formato. O teste de
+  chat não comprova o funcionamento de ferramentas. Modelos exclusivos de
+  outras APIs do Copilot não são suportados pelo GHC. A consulta usa uma API
   interna não documentada; disponibilidade e custos dependem da conta.
   Se a API recusar explicitamente um modelo como indisponível ou incompatível,
   o GHC tenta outros modelos do catálogo e informa a troca. Não repete comandos
@@ -55,7 +58,7 @@ do ambiente de destino.
   conexão ou a consulta falhar, o Sobre informa que não foi possível obter essa
   versão. A janela também reúne links para o manual na Wiki, dúvidas e problemas
   na Discussion #57, o site e o repositório. O link de licença só é habilitado
-  quando `LICENSE.md` com conteúdo estiver publicado no GitHub; nenhum arquivo
+  quando `License.md` com conteúdo estiver publicado no GitHub; nenhum arquivo
   local é usado como fonte da licença. A página **Conta** mantém um acesso ao
   Sobre.
 - Pasta de arquivos configurável (padrão `~/.copilot-harness/files`): cópias
@@ -233,6 +236,19 @@ ser gravável pelo usuário; `C:\GHC` pode exigir permissões adicionais. A
 fixação automática pode não funcionar em todas as versões do Windows.
 O setup bloqueia Windows anterior ao Vista SP2. Se não conseguir identificar a
 versão do sistema, informa a falha e não instala.
+Na branch v0.2.0, o setup detecta o idioma de exibição do Windows: usa português para idiomas
+portugueses e inglês para os demais. Ele registra o idioma inicial em
+`~/.copilot-harness/settings.json` sem substituir uma preferência existente.
+O desinstalador usa a preferência salva, quando disponível. Essa configuração
+inicial não altera, por si só, o idioma da interface do aplicativo.
+
+No Vista SP2 e no Windows 7, o setup procura Firefox ou Supermium registrados
+no Windows. Se nenhum for encontrado, oferece baixar e iniciar o instalador
+oficial do Supermium; a escolha e a conclusão desse instalador são opcionais.
+Navegadores portáteis ou não registrados podem não ser encontrados. O download
+usa versão e SHA-256 fixados, exige rede e TLS compatíveis e deixa o instalador
+baixado em uma pasta temporária informada ao usuário. No modo `--silent`, não
+há oferta nem download de navegador.
 Ao instalar ou desinstalar, o instalador pode forçar o encerramento de
 processos chamados `GHC.exe`; salve o trabalho antes de continuar.
 

@@ -244,7 +244,7 @@ class GuiPromptTest(unittest.TestCase):
         with mock.patch.object(self.gui, "windows_version", return_value="Windows 11 24H2"), \
                 mock.patch.object(self.gui, "latest_release_version", return_value="v0.2.0"), \
                 mock.patch.object(self.gui, "license_document_url",
-                                  return_value="https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md"), \
+                                  return_value="https://github.com/azevedosgustavo/GHC/blob/main/License.md"), \
                 mock.patch.object(self.gui.threading, "Thread", side_effect=ImmediateThread):
             self.app.deiconify()
             self.app.update_idletasks()
@@ -274,7 +274,7 @@ class GuiPromptTest(unittest.TestCase):
             "Dúvidas, problemas e melhorias": "https://github.com/azevedosgustavo/GHC/discussions/57",
             "Site oficial": "https://ghc-harness.vercel.app/",
             "Repositório do GHC": "https://github.com/azevedosgustavo/GHC",
-            "Ver licença no GitHub": "https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md",
+            "Ver licença no GitHub": "https://github.com/azevedosgustavo/GHC/blob/main/License.md",
         }
         with mock.patch.object(self.app, "_open_url") as open_url:
             for label in targets:
@@ -385,6 +385,31 @@ class GuiPromptTest(unittest.TestCase):
         self.assertEqual(self.gui.ttk.Style(self.app).lookup("Settings.TButton", "background"),
                          self.gui.C["panel"])
         window.destroy()
+
+    def test_free_catalog_enables_gpt4o_in_the_model_selector(self):
+        class ImmediateThread:
+            def __init__(self, target, **_kwargs):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        session = mock.Mock(api_base="https://example.test")
+        session.token.return_value = "test"
+        self.app.client = ChatClient(session)
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({"data": [{
+            "id": "gpt-4o", "name": "GPT-4o", "model_picker_enabled": False,
+            "supported_endpoints": None,
+            "capabilities": {"type": "chat", "supports": {"tool_calls": True}}
+        }]}).encode()
+        with mock.patch("harness.client.urllib.request.urlopen", return_value=response), \
+                mock.patch.object(self.gui.threading, "Thread", side_effect=ImmediateThread):
+            self.app._refresh_models()
+            self.app._poll()
+        self.assertTrue(self.app.models_verified)
+        self.assertIn("gpt-4o", self.app.model_box.cget("values"))
+        self.assertEqual(self.app.store.models(self.gui.GITHUB)[0]["id"], "gpt-4o")
 
     def test_context_menu_targets_clicked_conversation(self):
         self.app.attributes("-alpha", 0.0)
@@ -1107,6 +1132,48 @@ class ClientTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inválida"):
                 ChatClient(session).list_models()
 
+    def test_list_models_accepts_legacy_gpt4o_catalog_and_routes_it(self):
+        session = mock.Mock(api_base="https://example.test")
+        session.token.return_value = "test"
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({"data": [
+            {"id": "gpt-4o", "name": "GPT-4o", "model_picker_enabled": False,
+             "supported_endpoints": None, "policy": None,
+             "capabilities": {"type": "chat", "supports": {"tool_calls": True}}},
+            {"id": "text-embedding-ada-002", "capabilities": {"type": "embeddings"}}
+        ]}).encode()
+        with mock.patch("harness.client.urllib.request.urlopen", return_value=response):
+            models = ChatClient(session).list_models()
+        self.assertEqual([model["id"] for model in models], ["gpt-4o"])
+        self.assertIsNone(models[0]["supported_endpoints"])
+        self.assertEqual(choose_model([{"role": "user", "content": "Olá"}], models), "gpt-4o")
+        self.assertEqual(fallback_models([{"role": "user", "content": "Olá"}], models), ["gpt-4o"])
+
+    def test_legacy_gpt4o_exception_respects_explicit_restrictions(self):
+        session = mock.Mock(api_base="https://example.test")
+        session.token.return_value = "test"
+        legacy = {"id": "gpt-4o", "model_picker_enabled": False,
+                  "supported_endpoints": None, "policy": None,
+                  "capabilities": {"type": "chat", "supports": {"tool_calls": True}}}
+        cases = [
+            {"policy": {"state": "disabled"}},
+            {"supported_endpoints": ["/responses"]},
+            {"supported_endpoints": []},
+            {"model_picker_enabled": True},
+            {"id": "another-model"},
+            {"capabilities": {"type": "chat", "supports": {"tool_calls": False}}},
+            {"capabilities": {"type": "chat", "supports": {}}},
+            {"capabilities": {"type": "embeddings", "supports": {"tool_calls": True}}},
+        ]
+        response = mock.MagicMock()
+        for changes in cases:
+            with self.subTest(changes=changes):
+                item = dict(legacy, **changes)
+                response.__enter__.return_value.read.return_value = json.dumps({"data": [item]}).encode()
+                with mock.patch("harness.client.urllib.request.urlopen", return_value=response):
+                    with self.assertRaisesRegex(ValueError, "compatíveis"):
+                        ChatClient(session).list_models()
+
     @staticmethod
     def api_error(status, code):
         body = json.dumps({"error": {"code": code, "message": "failure"}}).encode()
@@ -1589,20 +1656,20 @@ class UpdateTest(unittest.TestCase):
     def test_license_link_comes_from_github_and_is_missing_until_nonempty(self):
         response = mock.MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps({
-            "path": "LICENSE.md",
+            "path": "License.md",
             "type": "file",
             "size": 20,
-            "html_url": "https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md",
+            "html_url": "https://github.com/azevedosgustavo/GHC/blob/main/License.md",
         }).encode()
         with mock.patch.object(updates.urllib.request, "urlopen", return_value=response) as urlopen:
             self.assertEqual(
                 updates.license_document_url(),
-                "https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md")
-        self.assertIn("contents/LICENSE.md", urlopen.call_args.args[0].full_url)
+                "https://github.com/azevedosgustavo/GHC/blob/main/License.md")
+        self.assertIn("contents/License.md", urlopen.call_args.args[0].full_url)
 
         response.__enter__.return_value.read.return_value = json.dumps({
-            "path": "LICENSE.md", "type": "file", "size": 0,
-            "html_url": "https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md",
+            "path": "License.md", "type": "file", "size": 0,
+            "html_url": "https://github.com/azevedosgustavo/GHC/blob/main/License.md",
         }).encode()
         with mock.patch.object(updates.urllib.request, "urlopen", return_value=response):
             self.assertIsNone(updates.license_document_url())
@@ -1611,6 +1678,19 @@ class UpdateTest(unittest.TestCase):
         error = urllib.error.HTTPError(updates.LICENSE_API, 404, "Not Found", {}, None)
         with mock.patch.object(updates.urllib.request, "urlopen", side_effect=error):
             self.assertIsNone(updates.license_document_url())
+
+    def test_license_link_rejects_an_unofficial_or_incorrect_url(self):
+        response = mock.MagicMock()
+        document = {"path": "License.md", "type": "file", "size": 20}
+        for url in ("https://example.com/azevedosgustavo/GHC/blob/main/License.md",
+                    "https://github.com/azevedosgustavo/GHC/blob/main/LICENSE.md",
+                    "https://github.com/azevedosgustavo/GHC/blob/main/License.md?redirect=1"):
+            document["html_url"] = url
+            response.__enter__.return_value.read.return_value = json.dumps(document).encode()
+            with self.subTest(url=url), \
+                    mock.patch.object(updates.urllib.request, "urlopen", return_value=response):
+                with self.assertRaises(ValueError):
+                    updates.license_document_url()
 
     def test_download_preserves_existing_file_on_truncation(self):
         url = self.release()["assets"][0]["browser_download_url"]

@@ -130,6 +130,11 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
 - Testes automatizados não provam integração real com Copilot, aparência da
   interface, instalador ou compatibilidade de todos os sistemas. Informe o
   que foi efetivamente testado e o que permanece sem validação.
+- Em testes do CI Windows, evite nomes de arquivo reservados do Windows
+  (`AUX`, `CON`, `NUL`, `PRN`, `COM1`–`COM9`, `LPT1`–`LPT9`), inclusive quando
+  houver extensão; por exemplo, `aux.txt` não é um nome seguro. Testes de
+  codificação OEM devem considerar a página de código do runner e não presumir
+  que caracteres acentuados possam ser codificados por `"oem"` em toda máquina.
 - Em mudanças de interface ou instalador, valide também o executável final no
   sistema e arquitetura de destino quando disponíveis. Não confunda build
   bem-sucedido ou processo ativo com GUI funcional.
@@ -269,6 +274,12 @@ Consulte `app/guia.md` e `installer/build.py` se o fluxo mudar.
   Nunca mova/reutilize um tag existente nem publique um setup com versão/tag
   incompatíveis. Se precisar subir a versão, faça a mudança em branch e PR;
   respeite a proteção da `main` e aguarde o merge antes de criar o tag.
+- Para homologar uma branch de milestone sem mesclá-la à `main`, confirme o
+  gatilho de branch no workflow e mantenha a validação separada da publicação:
+  no fluxo atual, o push em `v0.2.0` roda build/testes e publica um artefato do
+  Actions, enquanto um tag como `v0.2.0-rc.1` também aciona a publicação da
+  release como pré-release. A versão em `app/harness/__init__.py` precisa
+  corresponder à parte `X.Y.Z` do tag.
 - No fluxo atual, o workflow `build` roda em `push` de tags `v*`; aprovação ou
   merge de PR, por si só, não inicia a publicação. Após o merge da versão,
   confirme que `vX.Y.Z` ainda não existe, crie-o no commit mesclado e envie-o
@@ -279,6 +290,17 @@ Consulte `app/guia.md` e `installer/build.py` se o fluxo mudar.
   release concluída quando o workflow terminar com sucesso e a página **Releases**
   mostrar o tag e os assets esperados. PR aprovado/mesclado e tag enviado não
   são, por si só, evidência de release publicada.
+- A API `/releases/latest` e o teste manual confirmaram que o atualizador não
+  oferece uma pré-release enquanto a última release estável continua anterior.
+  Remover uma release no GitHub remove seu asset de instalador, mas não remove
+  o tag. Builds de branch também podem deixar o instalador disponível em
+  **Actions artifacts**; se o pedido for impedir novos downloads, remova os
+  artefatos dos runs de teste além da release e verifique ambos os locais.
+- Ao anexar capturas a issues, confira cada imagem para dados pessoais,
+  conversas ou documentos antes do upload; prefira recortes que mostrem apenas
+  a evidência necessária. Se o usuário pedir encerramento com critérios ainda
+  pendentes, registre explicitamente esses limites no comentário e não declare
+  homologação integral.
 - Consulte as issues atuais antes de assumir prioridades ou implementar
   melhorias futuras. Planejamento de automação visual, otimização de RAM e
   acesso ao Sobre deve ser distinguido do que já foi entregue.

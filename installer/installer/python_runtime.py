@@ -9,6 +9,8 @@ import sys
 import urllib.request
 import zipfile
 
+from setup_translations import t
+
 
 class OSVersionInfo(ctypes.Structure):
     _fields_ = [
@@ -23,14 +25,14 @@ class OSVersionInfo(ctypes.Structure):
 
 def windows_version():
     if sys.platform != "win32":
-        raise RuntimeError("Nao foi possivel identificar a versao do Windows.")
+        raise RuntimeError(t("runtime.unknown_windows"))
     info = OSVersionInfo()
     info.size = ctypes.sizeof(info)
     status = ctypes.windll.ntdll.RtlGetVersion(ctypes.byref(info))
     if status != 0:
-        raise RuntimeError("Nao foi possivel identificar a versao do Windows (codigo %s)." % status)
+        raise RuntimeError(t("runtime.windows_code", code=status))
     if info.product_type not in (1, 2, 3):
-        raise RuntimeError("Nao foi possivel identificar o tipo do Windows.")
+        raise RuntimeError(t("runtime.windows_type"))
     return (info.major, info.minor, info.build, info.sp_major, info.product_type)
 
 
@@ -70,11 +72,11 @@ def download(url, destination, expected_sha256):
                 break
             size += len(chunk)
             if size > 80 * 1024 * 1024:
-                raise ValueError("Download do runtime excedeu o tamanho permitido.")
+                raise ValueError(t("runtime.too_large"))
             digest.update(chunk)
             target.write(chunk)
     if digest.hexdigest() != expected_sha256:
-        raise ValueError("Integridade do download nao confere.")
+        raise ValueError(t("runtime.integrity"))
 
 
 def extract_runtime(archive, destination):
@@ -84,7 +86,7 @@ def extract_runtime(archive, destination):
             parts = path.split("/")
             if (path.startswith("/") or ntpath.splitdrive(path)[0] or
                     ".." in parts or stat.S_ISLNK(info.external_attr >> 16)):
-                raise ValueError("Arquivo invalido no runtime: " + info.filename)
+                raise ValueError(t("runtime.invalid_archive", path=info.filename))
         source.extractall(destination)
 
 
@@ -100,22 +102,21 @@ def run_checked(command, cwd, timeout):
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 creationflags=NO_WINDOW, timeout=timeout)
     except subprocess.TimeoutExpired:
-        raise RuntimeError("Preparacao do runtime excedeu %s segundos." % timeout)
+        raise RuntimeError(t("runtime.timeout", seconds=timeout))
     if result.returncode:
         detail = (result.stderr or result.stdout).decode("utf-8", "replace")[-2000:]
-        raise RuntimeError("Falha ao preparar o runtime (codigo %s): %s" %
-                           (result.returncode, detail))
+        raise RuntimeError(t("runtime.failed", code=result.returncode, details=detail))
 
 
 def prepare_runtime(version, workspace, log):
     selected = runtime_for_windows(version)
     if not selected:
-        raise RuntimeError("Nao ha runtime experimental validado para este Windows.")
+        raise RuntimeError(t("runtime.unavailable"))
     release, digest = selected
     runtime = os.path.join(workspace, "python-runtime")
     archive = os.path.join(workspace, "python.zip")
     wheel = os.path.join(workspace, "pip.whl")
-    log("Baixando Python %s experimental..." % release)
+    log(t("runtime.downloading", version=release))
     url = "https://www.python.org/ftp/python/%s/python-%s-embed-win32.zip" % (release, release)
     download(url, archive, digest)
     os.makedirs(runtime)
@@ -126,7 +127,7 @@ def prepare_runtime(version, workspace, log):
     os.makedirs(os.path.join(runtime, "Lib"), exist_ok=True)
     executable = os.path.join(runtime, "python.exe")
     download(PIP_URL, wheel, PIP_SHA256)
-    log("Instalando bibliotecas do runtime experimental...")
+    log(t("runtime.installing"))
     bootstrap = ("import runpy,sys; sys.path.insert(0,sys.argv.pop(1)); "
                  "runpy.run_module('pip',run_name='__main__')")
     command = [executable, "-c", bootstrap, wheel, "--isolated", "install",
@@ -134,7 +135,7 @@ def prepare_runtime(version, workspace, log):
                "--index-url", "https://pypi.org/simple", "--target",
                os.path.join(runtime, "Lib", "site-packages")] + list(PACKAGES)
     run_checked(command, workspace, 600)
-    log("Verificando runtime experimental...")
+    log(t("runtime.checking"))
     check = ("import sys,os,struct,ssl,sqlite3,json,pypdf,docx,openpyxl,reportlab,"
              "PIL,chardet,lxml,et_xmlfile,typing_extensions; "
              "from reportlab.pdfgen import canvas; "

@@ -219,6 +219,24 @@ class InstallerTest(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(dest, "GHC.exe")))
             self.assertTrue(os.path.isfile(inventory))
 
+    def test_install_records_language_and_reports_invalid_settings_without_overwriting(self):
+        dest = os.path.join(self.tmp, "GHC")
+        settings = os.path.join(self.tmp, "user", "settings.json")
+        with mock.patch.object(ins, "IS_WIN", False), \
+                mock.patch.object(ins, "settings_path", return_value=settings):
+            ins.install(dest, {"language": "en-US"}, log=lambda s: None)
+            with open(settings, encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["language"], "en-US")
+            ins.install(dest, {"language": "pt-BR"}, log=lambda s: None)
+            with open(settings, encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["language"], "en-US")
+            with open(settings, "w", encoding="utf-8") as f:
+                f.write("{bad")
+            notes = ins.install(dest, {"language": "pt-BR"}, log=lambda s: None)
+            self.assertTrue(any("idioma inicial" in note for note in notes))
+            with open(settings, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "{bad")
+
     def test_inventory_collects_user_and_system_apps_and_filters_components(self):
         registry = {
             "HKCU": {
@@ -322,9 +340,9 @@ class InstallerTest(unittest.TestCase):
                 self.assertIsNone(ins.release_changelog("1.2.3"))
         self.assertIsNone(ins.release_changelog("dev"))
 
-    def test_missing_changelog_reports_only_success_after_an_update(self):
+    def test_missing_changelog_preserves_installer_notes_after_an_update(self):
         self.assertEqual(ins.completion_message(True, ["unrelated installer note"], None),
-                         "GHC foi atualizado.")
+                         "GHC foi atualizado.\n\nunrelated installer note")
         self.assertIn("Release notes", ins.completion_message(True, [], "Release notes"))
         self.assertEqual(ins.completion_message(False, [], None), "Instalacao concluida.")
 
@@ -480,6 +498,10 @@ class InstallerTest(unittest.TestCase):
             binaries = [call[i + 1] for i, value in enumerate(call) if value == "--add-binary"]
             self.assertTrue(any("api-ms-win-core-path-l1-1-0.dll" in value for value in binaries))
             self.assertTrue(any("ucrtbase.dll" in value for value in binaries))
+        setup_data = [calls[1][i + 1] for i, value in enumerate(calls[1])
+                      if value == "--add-data"]
+        self.assertIn(os.path.join(build.HERE, "installer", "locales") + os.pathsep + "locales",
+                      setup_data)
         self.assertIn("--contents-directory", calls[0])
         setup_name = os.listdir(os.path.join(self.tmp, "dist"))[0]
         self.assertIn("-PythonVista-", setup_name)

@@ -22,7 +22,10 @@ import zipfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+import legacy_browser
 import python_runtime
+import setup_translations
+from setup_translations import t
 
 try:
     from _build_info import VERSION, RUNTIME_VERSION
@@ -93,15 +96,15 @@ def stop_app():
 
 def validate_dir(dest):
     if not os.path.isabs(dest):
-        return "Informe um caminho completo, por exemplo %s." % DEFAULT_DIR
+        return t("validation.absolute", path=DEFAULT_DIR)
     dest = os.path.normpath(dest)
     if os.path.dirname(dest) == dest:
-        return "Nao instale na raiz do disco; use uma pasta como %s." % DEFAULT_DIR
+        return t("validation.root", path=DEFAULT_DIR)
     if os.path.exists(dest):
         if not os.path.isdir(dest):
-            return "O caminho informado e um arquivo."
+            return t("validation.file")
         if os.listdir(dest) and not os.path.isfile(os.path.join(dest, MANIFEST)):
-            return "A pasta nao esta vazia. Escolha uma pasta vazia ou uma instalacao existente."
+            return t("validation.not_empty")
     return None
 
 
@@ -122,7 +125,7 @@ def extract_payload(dest, progress=lambda i, n: None):
         for i, info in enumerate(infos, 1):
             target = os.path.realpath(os.path.join(dest, info.filename))
             if not os.path.normcase(target).startswith(root + os.sep):
-                raise ValueError("Pacote invalido: " + info.filename)
+                raise ValueError(t("validation.invalid_package", path=info.filename))
             rel = os.path.relpath(target, os.path.realpath(dest))
             is_skill = os.path.normpath(info.filename).split(os.sep)[0].lower() == "skill"
             if info.filename.endswith("/"):
@@ -134,7 +137,7 @@ def extract_payload(dest, progress=lambda i, n: None):
                         out = open(target, "xb")
                     except FileExistsError:
                         if not os.path.isfile(target):
-                            raise ValueError("Caminho da skill não é arquivo: " + target)
+                            raise ValueError(t("validation.invalid_skill", path=target))
                     else:
                         try:
                             with out, z.open(info) as src:
@@ -169,15 +172,14 @@ def verify_runtime(exe):
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, creationflags=NOWIN)
             proc.kill()
-            raise RuntimeError("Verificacao das dependencias excedeu 60 segundos.")
+            raise RuntimeError(t("validation.check_timeout"))
         if os.path.isfile(report):
             with open(report, encoding="utf-8") as f:
                 details = f.read(4096)
         else:
-            details = "O aplicativo nao produziu um relatorio."
+            details = t("validation.no_report")
         if proc.returncode != 0 or details != "OK":
-            raise RuntimeError("Falha na verificacao das dependencias (codigo %s): %s" %
-                               (proc.returncode, details))
+            raise RuntimeError(t("validation.check_failed", code=proc.returncode, details=details))
 
 
 def release_changelog(version):
@@ -207,15 +209,46 @@ def release_changelog(version):
 def completion_message(updated, notes, changelog):
     if updated:
         if not changelog:
-            return "GHC foi atualizado."
-        text = "GHC foi atualizado.\n\nNotas da versão:\n\n" + changelog
-        if notes:
-            text += "\n\n" + "\n".join(notes)
-        return text
-    text = "Instalacao concluida."
+            text = t("setup.updated")
+        else:
+            text = t("setup.updated") + "\n\n" + t("setup.release_notes") + "\n\n" + changelog
+    else:
+        text = t("setup.complete")
     if notes:
         text += "\n\n" + "\n".join(notes)
     return text
+
+
+def settings_path():
+    return os.path.join(os.path.expanduser("~"), ".copilot-harness", "settings.json")
+
+
+def read_settings():
+    try:
+        with open(settings_path(), encoding="utf-8") as source:
+            data = json.load(source)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError(t("setup.settings_invalid"))
+    return data
+
+
+def save_initial_language(language):
+    settings = read_settings()
+    if "language" in settings:
+        return
+    settings["language"] = language
+    directory = os.path.dirname(settings_path())
+    os.makedirs(directory, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".settings-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as target:
+            json.dump(settings, target, ensure_ascii=False)
+        os.replace(temporary, settings_path())
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
 
 
 def _registry_text(key, name, default=""):
@@ -497,14 +530,12 @@ def install_experimental_runtime(dest, files, version, log):
                     os.replace(runtime, candidate)
                 os.replace(backup, runtime)
             except OSError as e:
-                raise RuntimeRecoveryError(
-                    "Nao foi possivel restaurar o runtime original; copia preservada em %s: %s"
-                    % (backup, e)) from e
+                raise RuntimeRecoveryError(t("runtime.restore_failed", path=backup, error=e)) from e
             raise
         try:
             shutil.rmtree(backup)
         except OSError as e:
-            log("Nao foi possivel remover a copia anterior em %s: %s" % (backup, e))
+            log(t("runtime.backup_failed", path=backup, error=e))
         return updated, release
 
 
@@ -514,9 +545,9 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
     if IS_WIN:
         version = python_runtime.windows_version()
         if not python_runtime.supported_windows(version):
-            raise ValueError("O GHC requer Windows Vista SP2 ou superior.")
+            raise ValueError(t("setup.unsupported"))
         if opts.get("experimental_runtime") and version[:2] < (6, 3):
-            raise ValueError("O runtime experimental requer Windows 8.1 ou superior.")
+            raise ValueError(t("setup.runtime_unsupported"))
     dest = os.path.normpath(dest)
     err = validate_dir(dest)
     if err:
@@ -526,10 +557,10 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
     if app_running():
         stop_app()
     if old:
-        log("Removendo versao anterior...")
+        log(t("setup.removing_old"))
         remove_files(dest, old.get("files", []))
     os.makedirs(dest, exist_ok=True)
-    log("Copiando arquivos...")
+    log(t("setup.copying"))
     files = extract_payload(dest, progress)
     os.makedirs(os.path.join(dest, "skill"), exist_ok=True)
     exe = os.path.join(dest, EXE_NAME)
@@ -537,18 +568,17 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
     save_manifest(dest, files, [], False)
 
     if IS_WIN:
-        log("Verificando dependencias...")
+        log(t("setup.checking"))
         verify_runtime(exe)
         if opts.get("experimental_runtime"):
             try:
                 files, release = install_experimental_runtime(dest, files, version, log)
-                notes.append("Runtime Python instalado: %s (Experimental)." % release)
+                notes.append(t("setup.runtime_installed", version=release))
             except (OSError, RuntimeError, ValueError, zipfile.BadZipFile,
                     subprocess.SubprocessError) as e:
-                notes.append("Nao foi possivel usar o runtime experimental: %s\n"
-                             "O Python %s incluido no setup sera utilizado." % (e, RUNTIME_VERSION))
+                notes.append(t("setup.runtime_failed", error=e, version=RUNTIME_VERSION))
         else:
-            notes.append("Runtime Python instalado: %s (incluido no setup)." % RUNTIME_VERSION)
+            notes.append(t("setup.runtime_included", version=RUNTIME_VERSION))
 
     if getattr(sys, "frozen", False):
         shutil.copy2(sys.executable, os.path.join(dest, UNINSTALLER))
@@ -564,12 +594,11 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
         if opts.get("taskbar"):
             lnks.append(taskbar_lnk)
         if lnks:
-            log("Criando atalhos...")
+            log(t("setup.shortcuts"))
             run_vbs(shortcut_vbs(lnks, exe, dest))
             shortcuts = lnks
         if opts.get("taskbar") and not pin_to_taskbar(taskbar_lnk):
-            notes.append("Nao foi possivel fixar na barra de tarefas automaticamente. "
-                         "Abra o programa, clique com o botao direito no icone e escolha 'Fixar'.")
+            notes.append(t("setup.pin_failed"))
         set_autostart(exe, bool(opts.get("autostart")))
         size_kb = sum(os.path.getsize(os.path.join(dest, f)) for f in files) // 1024
         register_uninstall(dest, size_kb)
@@ -578,7 +607,12 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
     try:
         create_initial_inventory(dest)
     except OSError as e:
-        notes.append("Nao foi possivel criar o inventario inicial de aplicativos: %s" % e)
+        notes.append(t("setup.inventory_failed", error=e))
+    if "language" in opts:
+        try:
+            save_initial_language(opts["language"])
+        except (OSError, ValueError, UnicodeError) as e:
+            notes.append(t("setup.settings_failed", error=e))
     return notes
 
 
@@ -587,7 +621,7 @@ def uninstall(dest, remove_data, log=print):
     man = load_manifest(dest) or {}
     if app_running():
         stop_app()
-    log("Removendo atalhos e configuracoes...")
+    log(t("uninstall.removing_settings"))
     if man.get("taskbar"):
         unpin_from_taskbar(os.path.join(dest, LNK_NAME))
     set_autostart(os.path.join(dest, EXE_NAME), False)
@@ -597,7 +631,7 @@ def uninstall(dest, remove_data, log=print):
             os.remove(lnk)
         except OSError:
             pass
-    log("Removendo arquivos...")
+    log(t("uninstall.removing_files"))
     remove_files(dest, man.get("files", []))
     if remove_data:
         shutil.rmtree(os.path.join(os.path.expanduser("~"), ".copilot-harness"), ignore_errors=True)
@@ -628,7 +662,8 @@ def launch(dest):
 class Wizard(tk.Tk):
     def __init__(self, dest, version):
         super().__init__()
-        self.title("Instalar %s %s" % (SETUP_NAME, VERSION))
+        self.title(t("setup.title", name=SETUP_NAME, version=VERSION))
+        self.version = version
         self.resizable(False, False)
         st = ttk.Style(self)
         if "vista" in st.theme_names():
@@ -637,23 +672,23 @@ class Wizard(tk.Tk):
         f = ttk.Frame(self, padding=16)
         f.pack(fill="both", expand=True)
         ttk.Label(f, text=SETUP_NAME, font=("Segoe UI", 16, "bold")).pack(anchor="w")
-        ttk.Label(f, text="Escolha onde instalar e as opcoes desejadas.").pack(anchor="w", pady=(0, 10))
-        ttk.Label(f, text="Pasta de instalacao:").pack(anchor="w")
+        ttk.Label(f, text=t("setup.intro")).pack(anchor="w", pady=(0, 10))
+        ttk.Label(f, text=t("setup.directory")).pack(anchor="w")
         row = ttk.Frame(f)
         row.pack(fill="x", pady=(2, 10))
         self.dir_var = tk.StringVar(value=dest)
         self.dir_entry = ttk.Entry(row, textvariable=self.dir_var, width=48)
         self.dir_entry.pack(side="left", fill="x", expand=True)
-        self.browse = ttk.Button(row, text="Procurar...", command=self._browse)
+        self.browse = ttk.Button(row, text=t("setup.browse"), command=self._browse)
         self.browse.pack(side="left", padx=(6, 0))
         self.vars = {}
         self.checks = []
         for key, text, default in (
-                ("startmenu", "Criar atalho no Menu Iniciar", True),
-                ("desktop", "Criar atalho na Area de Trabalho", True),
-                ("taskbar", "Fixar na barra de tarefas", False),
-                ("autostart", "Iniciar com o Windows (minimizado na bandeja)", False),
-                ("launch", "Executar ao concluir", True)):
+                ("startmenu", t("setup.startmenu"), True),
+                ("desktop", t("setup.desktop"), True),
+                ("taskbar", t("setup.taskbar"), False),
+                ("autostart", t("setup.autostart"), False),
+                ("launch", t("setup.launch"), True)):
             self.vars[key] = tk.BooleanVar(value=default)
             c = ttk.Checkbutton(f, text=text, variable=self.vars[key])
             c.pack(anchor="w", pady=1)
@@ -661,8 +696,7 @@ class Wizard(tk.Tk):
         if version[:2] >= (6, 3):
             self.vars["experimental_runtime"] = tk.BooleanVar(value=False)
             c = ttk.Checkbutton(
-                f, text="Usar a ultima versao do Python Runtime disponivel\n"
-                        "para seu sistema operacional (Experimental)",
+                f, text=t("setup.experimental"),
                 variable=self.vars["experimental_runtime"])
             c.pack(anchor="w", pady=1)
             self.checks.append(c)
@@ -672,9 +706,9 @@ class Wizard(tk.Tk):
         self.msg.pack(anchor="w")
         btns = ttk.Frame(f)
         btns.pack(fill="x", pady=(10, 0))
-        self.cancel = ttk.Button(btns, text="Cancelar", command=self.destroy)
+        self.cancel = ttk.Button(btns, text=t("setup.cancel"), command=self.destroy)
         self.cancel.pack(side="right")
-        self.go = ttk.Button(btns, text="Instalar", command=self._start)
+        self.go = ttk.Button(btns, text=t("setup.install"), command=self._start)
         self.go.pack(side="right", padx=6)
         self.after(100, self._poll)
 
@@ -690,9 +724,10 @@ class Wizard(tk.Tk):
             messagebox.showerror(APP_NAME, err)
             return
         if app_running() and not messagebox.askyesno(
-                APP_NAME, "O %s esta em execucao e sera fechado. Continuar?" % APP_NAME):
+                APP_NAME, t("setup.running", name=APP_NAME)):
             return
         self.opts = {k: v.get() for k, v in self.vars.items()}
+        self.opts["language"] = setup_translations.language
         self.dest = dest
         for w in [self.go, self.browse, self.dir_entry] + self.checks:
             w.state(["disabled"])
@@ -710,7 +745,7 @@ class Wizard(tk.Tk):
 
     def _show_changelog(self, text):
         window = tk.Toplevel(self)
-        window.title("GHC foi atualizado")
+        window.title(t("setup.updated_title"))
         window.geometry("760x520")
         window.transient(self)
         window.columnconfigure(0, weight=1)
@@ -726,7 +761,7 @@ class Wizard(tk.Tk):
         body.configure(state="disabled")
         body.grid(row=0, column=0, sticky="nsew")
         scrollbar.grid(row=0, column=1, sticky="ns")
-        ttk.Button(content, text="Fechar", command=window.destroy).grid(
+        ttk.Button(content, text=t("setup.close"), command=window.destroy).grid(
             row=1, column=0, columnspan=2, sticky="e", pady=(10, 0))
         window.grab_set()
         self.wait_window(window)
@@ -740,7 +775,7 @@ class Wizard(tk.Tk):
                 elif ev[0] == "pct":
                     self.bar["value"] = ev[1]
                 elif ev[0] == "error":
-                    messagebox.showerror(APP_NAME, "Falha na instalacao:\n" + ev[1])
+                    messagebox.showerror(APP_NAME, t("setup.failed", error=ev[1]))
                     for w in [self.go, self.browse, self.dir_entry] + self.checks:
                         w.state(["!disabled"])
                 elif ev[0] == "done":
@@ -751,23 +786,59 @@ class Wizard(tk.Tk):
                         messagebox.showinfo(APP_NAME, text)
                     if self.opts.get("launch"):
                         launch(self.dest)
-                    self.destroy()
+                    if self._offer_browser():
+                        return
+                    self._finish()
+                    return
+                elif ev[0] == "browser_done":
+                    if ev[1]:
+                        messagebox.showinfo(APP_NAME, t("browser.started", path=ev[1]))
+                    else:
+                        messagebox.showwarning(APP_NAME, t("browser.failed", error=ev[2]))
+                    self._finish()
                     return
         except queue.Empty:
             pass
         self.after(100, self._poll)
 
+    def _offer_browser(self):
+        if not legacy_browser.needs_check(self.version):
+            return False
+        try:
+            found = legacy_browser.has_browser()
+        except OSError as e:
+            messagebox.showwarning(APP_NAME, t("browser.checking_failed", error=e))
+            return False
+        if found or not messagebox.askyesno(APP_NAME, t("browser.offer")):
+            return False
+        self.cancel.state(["disabled"])
+        self.protocol("WM_DELETE_WINDOW", lambda: None)
+        self.msg.config(text=t("browser.downloading"))
+        threading.Thread(target=self._download_browser, daemon=True).start()
+        self.after(100, self._poll)
+        return True
+
+    def _download_browser(self):
+        try:
+            path = legacy_browser.download_and_start()
+            self.q.put(("browser_done", path, None))
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            self.q.put(("browser_done", None, str(e)))
+
+    def _finish(self):
+        self.destroy()
+
 
 def run_uninstall_gui(dest):
     root = tk.Tk()
     root.withdraw()
-    if messagebox.askyesno(APP_NAME, "Desinstalar %s de %s?" % (APP_NAME, dest)):
-        data = messagebox.askyesno(APP_NAME, "Remover tambem o login e as conversas salvas?")
+    if messagebox.askyesno(APP_NAME, t("uninstall.confirm", name=APP_NAME, path=dest)):
+        data = messagebox.askyesno(APP_NAME, t("uninstall.remove_data"))
         try:
             uninstall(dest, data)
-            messagebox.showinfo(APP_NAME, "Desinstalado com sucesso.")
+            messagebox.showinfo(APP_NAME, t("uninstall.complete"))
         except Exception as e:
-            messagebox.showerror(APP_NAME, "Falha ao desinstalar:\n%s" % e)
+            messagebox.showerror(APP_NAME, t("uninstall.failed", error=e))
     root.destroy()
 
 
@@ -802,6 +873,26 @@ def main(argv=None):
 
     frozen_uninstaller = getattr(sys, "frozen", False) and \
         os.path.basename(sys.executable).lower() == UNINSTALLER
+    language_error = None
+    settings_error = None
+    try:
+        selected_language = setup_translations.detect()
+    except OSError as e:
+        selected_language = "en-US"
+        language_error = e
+    if a.uninstall or frozen_uninstaller:
+        try:
+            selected_language = read_settings().get("language", selected_language)
+        except (OSError, ValueError, UnicodeError) as e:
+            settings_error = e
+    setup_translations.select(selected_language)
+    for key, error in (("setup.language_failed", language_error),
+                       ("setup.settings_read_failed", settings_error)):
+        if error is not None:
+            if a.silent:
+                print(t(key, error=error), file=sys.stderr)
+            else:
+                messagebox.showwarning(APP_NAME, t(key, error=error))
     if a.uninstall or frozen_uninstaller:
         dest = os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False) else a.dir
         if a.silent:
@@ -812,21 +903,22 @@ def main(argv=None):
     try:
         version = python_runtime.windows_version()
         if not python_runtime.supported_windows(version):
-            raise ValueError("O GHC requer Windows Vista SP2 ou superior.")
+            raise ValueError(t("setup.unsupported"))
     except (OSError, RuntimeError, ValueError) as e:
         if a.silent:
-            print("Erro: %s" % e, file=sys.stderr)
+            print(t("setup.error_prefix", error=e), file=sys.stderr)
         else:
             messagebox.showerror(APP_NAME, str(e))
         return 1
     if a.silent:
         opts = {k: getattr(a, k) for k in ("startmenu", "desktop", "taskbar", "autostart",
                                           "experimental_runtime")}
+        opts["language"] = selected_language
         try:
             for note in install(a.dir, opts):
                 print(note)
         except ValueError as e:
-            print("Erro: %s" % e, file=sys.stderr)
+            print(t("setup.error_prefix", error=e), file=sys.stderr)
             return 1
         if a.launch:
             launch(a.dir)

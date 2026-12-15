@@ -37,6 +37,12 @@ diferentes, derivadas do mesmo interpretador. O instalador mantém uma opção
 opcional e desmarcada para baixar Python.org em Windows 8.1 ou superior; esse
 runtime é independente do PythonVista e continua experimental.
 
+O setup empacota `installer/locales/pt-BR.json` e `en-US.json` no mesmo
+executável usado para instalação e desinstalação. Em Vista SP2 e Windows 7,
+o download opcional do Supermium usa artefatos e SHA-256 fixados em
+`installer/legacy_browser.py`; atualizações dessa versão exigem conferência dos
+artefatos oficiais e testes nos sistemas de destino.
+
 As releases publicam somente o instalador, com os dois runtimes incluídos.
 Não se publica um arquivo de runtime separado nem ZIP portátil do GHC. O
 payload do setup usa ZIP; um experimento anterior com outro formato foi
