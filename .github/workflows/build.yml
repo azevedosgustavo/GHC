@@ -135,3 +135,4 @@ jobs:
           $arguments = @('release', 'create', $tag, 'out/GHC-Setup.exe', '--title', "GHC $tag", '--notes-file', $notesFile)
           if ($tag -match '^v\d+\.\d+\.\d+-.+') { $arguments += '--prerelease' }
           gh @arguments
+          if ($LASTEXITCODE -ne 0) { throw "Release publication failed: $LASTEXITCODE" }

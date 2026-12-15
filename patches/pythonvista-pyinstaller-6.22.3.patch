@@ -11,3 +11,8 @@ index 08b0009..b782530 100644
 -            ctx.check_libs_msvc('user32 comctl32 kernel32 advapi32 gdi32', mandatory=True)
 +            ctx.check_libs_msvc('user32 comctl32 kernel32 advapi32 gdi32 psapi', mandatory=True)
          else:
+@@ -895,3 +896,3 @@
+             install_path=install_path,
+-            use='OBJECTS USER32 COMCTL32 KERNEL32 ADVAPI32 GDI32 Z STATIC_ZLIB',
++            use='OBJECTS USER32 COMCTL32 KERNEL32 ADVAPI32 GDI32 PSAPI Z STATIC_ZLIB',
+             includes='src windows zlib',
