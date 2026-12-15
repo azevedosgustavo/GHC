@@ -26,9 +26,12 @@ do ambiente de destino.
   no modo automático a decisão ocorre ao enviar a mensagem. A disponibilidade
   depende da conta e da API.
 - O catálogo é consultado após o login para a conta atual e salvo por provedor.
-  Só são apresentados modelos de chat que anunciam suporte ao endpoint usado
-  pelo GHC, sem bloqueio explícito de política ou ferramentas. Modelos exclusivos
-  de outras APIs do Copilot não são suportados pelo GHC. A consulta usa uma API
+  São apresentados modelos de chat que anunciam suporte ao endpoint usado pelo
+  GHC, sem bloqueio explícito de política ou ferramentas. Há uma exceção para
+  o GPT-4o quando o catálogo o oculta e omite os endpoints, mas informa suporte
+  a ferramentas: uma conta Free testada aceitou chat nesse formato. O teste de
+  chat não comprova o funcionamento de ferramentas. Modelos exclusivos de
+  outras APIs do Copilot não são suportados pelo GHC. A consulta usa uma API
   interna não documentada; disponibilidade e custos dependem da conta.
   Se a API recusar explicitamente um modelo como indisponível ou incompatível,
   o GHC tenta outros modelos do catálogo e informa a troca. Não repete comandos
