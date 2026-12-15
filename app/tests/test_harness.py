@@ -365,6 +365,31 @@ class GuiPromptTest(unittest.TestCase):
                          self.gui.C["panel"])
         window.destroy()
 
+    def test_free_catalog_enables_gpt4o_in_the_model_selector(self):
+        class ImmediateThread:
+            def __init__(self, target, **_kwargs):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        session = mock.Mock(api_base="https://example.test")
+        session.token.return_value = "test"
+        self.app.client = ChatClient(session)
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({"data": [{
+            "id": "gpt-4o", "name": "GPT-4o", "model_picker_enabled": False,
+            "supported_endpoints": None,
+            "capabilities": {"type": "chat", "supports": {"tool_calls": True}}
+        }]}).encode()
+        with mock.patch("harness.client.urllib.request.urlopen", return_value=response), \
+                mock.patch.object(self.gui.threading, "Thread", side_effect=ImmediateThread):
+            self.app._refresh_models()
+            self.app._poll()
+        self.assertTrue(self.app.models_verified)
+        self.assertIn("gpt-4o", self.app.model_box.cget("values"))
+        self.assertEqual(self.app.store.models(self.gui.GITHUB)[0]["id"], "gpt-4o")
+
     def test_context_menu_targets_clicked_conversation(self):
         self.app.attributes("-alpha", 0.0)
         self.app.deiconify()
@@ -1045,6 +1070,48 @@ class ClientTest(unittest.TestCase):
         with mock.patch("harness.client.urllib.request.urlopen", return_value=response):
             with self.assertRaisesRegex(ValueError, "inválida"):
                 ChatClient(session).list_models()
+
+    def test_list_models_accepts_legacy_gpt4o_catalog_and_routes_it(self):
+        session = mock.Mock(api_base="https://example.test")
+        session.token.return_value = "test"
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({"data": [
+            {"id": "gpt-4o", "name": "GPT-4o", "model_picker_enabled": False,
+             "supported_endpoints": None, "policy": None,
+             "capabilities": {"type": "chat", "supports": {"tool_calls": True}}},
+            {"id": "text-embedding-ada-002", "capabilities": {"type": "embeddings"}}
+        ]}).encode()
+        with mock.patch("harness.client.urllib.request.urlopen", return_value=response):
+            models = ChatClient(session).list_models()
+        self.assertEqual([model["id"] for model in models], ["gpt-4o"])
+        self.assertIsNone(models[0]["supported_endpoints"])
+        self.assertEqual(choose_model([{"role": "user", "content": "Olá"}], models), "gpt-4o")
+        self.assertEqual(fallback_models([{"role": "user", "content": "Olá"}], models), ["gpt-4o"])
+
+    def test_legacy_gpt4o_exception_respects_explicit_restrictions(self):
+        session = mock.Mock(api_base="https://example.test")
+        session.token.return_value = "test"
+        legacy = {"id": "gpt-4o", "model_picker_enabled": False,
+                  "supported_endpoints": None, "policy": None,
+                  "capabilities": {"type": "chat", "supports": {"tool_calls": True}}}
+        cases = [
+            {"policy": {"state": "disabled"}},
+            {"supported_endpoints": ["/responses"]},
+            {"supported_endpoints": []},
+            {"model_picker_enabled": True},
+            {"id": "another-model"},
+            {"capabilities": {"type": "chat", "supports": {"tool_calls": False}}},
+            {"capabilities": {"type": "chat", "supports": {}}},
+            {"capabilities": {"type": "embeddings", "supports": {"tool_calls": True}}},
+        ]
+        response = mock.MagicMock()
+        for changes in cases:
+            with self.subTest(changes=changes):
+                item = dict(legacy, **changes)
+                response.__enter__.return_value.read.return_value = json.dumps({"data": [item]}).encode()
+                with mock.patch("harness.client.urllib.request.urlopen", return_value=response):
+                    with self.assertRaisesRegex(ValueError, "compatíveis"):
+                        ChatClient(session).list_models()
 
     @staticmethod
     def api_error(status, code):

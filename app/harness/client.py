@@ -85,10 +85,15 @@ class ChatClient:
             policy = item.get("policy")
             endpoints = item.get("supported_endpoints")
             supports = capabilities.get("supports")
-            if (item.get("model_picker_enabled") is False or
-                    (isinstance(policy, dict) and policy.get("state") == "disabled") or
-                    not isinstance(endpoints, list) or "/chat/completions" not in endpoints or
+            legacy_gpt4o = (model_id == "gpt-4o" and capabilities.get("type") == "chat" and
+                            item.get("model_picker_enabled") is False and endpoints is None and
+                            isinstance(supports, dict) and supports.get("tool_calls") is True)
+            if ((isinstance(policy, dict) and policy.get("state") == "disabled") or
                     (isinstance(supports, dict) and supports.get("tool_calls") is False)):
+                continue
+            if not legacy_gpt4o and (item.get("model_picker_enabled") is False or
+                                      not isinstance(endpoints, list) or
+                                      "/chat/completions" not in endpoints):
                 continue
             if model_id in seen:
                 continue
