@@ -293,9 +293,9 @@ class App(tk.Tk):
         brand.pack(fill="x", padx=16, pady=(18, 12))
         tk.Label(brand, image=self.brand_image, bg=C["side"]).pack(side="left", padx=(0, 6))
         tk.Label(brand, text=t("topbar.brand_title"), bg=C["side"], fg=C["fg"],
-                 font=("Segoe UI", 15, "bold"), anchor="w").pack(side="left")
+                 font=("Segoe UI", 15, "bold"), anchor="w").pack(anchor="w")
         tk.Label(brand, text=t("sidebar.subtitle"), bg=C["side"], fg=C["dim"],
-                 font=("Segoe UI", 8), anchor="w").pack(side="left", padx=8)
+                 font=("Segoe UI", 8), anchor="w").pack(anchor="w")
         self._btn(side, t("sidebar.new_chat"), self._on_new).pack(fill="x", padx=12, pady=(0, 16))
         tk.Label(side, text=t("sidebar.conversations_header"), bg=C["side"], fg=C["dim"],
                  font=("Segoe UI", 8, "bold"), anchor="w").pack(fill="x", padx=17, pady=(0, 6))
@@ -1790,7 +1790,7 @@ class App(tk.Tk):
         f = tk.Frame(self, bg=C["bg"])
         box = tk.Frame(f, bg=C["bg"])
         box.place(relx=0.5, rely=0.45, anchor="center")
-        tk.Label(box, text="GHC", bg=C["bg"], fg=C["fg"],
+        tk.Label(box, text=t("topbar.brand_title"), bg=C["bg"], fg=C["fg"],
                  font=("Segoe UI", 22, "bold")).pack(pady=(0, 6))
         self.login_msg = tk.Label(box, bg=C["bg"], fg=C["dim"], font=UI_FONT, justify="center",
                                   wraplength=420)

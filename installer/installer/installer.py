@@ -37,8 +37,8 @@ IS_WIN = sys.platform == "win32"
 if IS_WIN:
     import winreg
 
-APP_NAME = "Copilot Harness"
-SETUP_NAME = "GHC - Gihub Harness Copilot"
+APP_NAME = "GHC Multi-AI"
+SETUP_NAME = "General Harness Core"
 EXE_NAME = "GHC.exe"
 DEFAULT_DIR = r"C:\GHC"
 MANIFEST = "install.json"
@@ -559,6 +559,13 @@ def install(dest, opts, log=print, progress=lambda i, n: None):
     if old:
         log(t("setup.removing_old"))
         remove_files(dest, old.get("files", []))
+        if IS_WIN:
+            for lnk in old.get("shortcuts", []):
+                if os.path.basename(lnk) in ("Copilot Harness.lnk", "GHC.lnk", "GHC - Multi-AI.lnk"):
+                    try:
+                        os.remove(lnk)
+                    except FileNotFoundError:
+                        pass
     os.makedirs(dest, exist_ok=True)
     log(t("setup.copying"))
     files = extract_payload(dest, progress)

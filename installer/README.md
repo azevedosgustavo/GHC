@@ -1,4 +1,4 @@
-# Instalador e build do GHC
+# Instalador e build do GHC Multi-AI
 
 Esta pasta contém o processo de empacotamento, o código do instalador e
 desinstalador, os requisitos e os testes. O build oficial usa PythonVista

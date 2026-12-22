@@ -361,7 +361,7 @@ class GuiPromptTest(unittest.TestCase):
                              self.app.winfo_rooty() + self.app.winfo_height())
 
     def test_settings_sections_follow_theme_and_model_refresh(self):
-        self.assertEqual(self.app.title(), "GHC - Github Copilot Harness for Windows")
+        self.assertEqual(self.app.title(), "GHC Multi-AI")
         self.app.client = mock.Mock()
         self.app._show_settings()
         window = next(w for w in self.app.winfo_children() if isinstance(w, self.gui.tk.Toplevel))

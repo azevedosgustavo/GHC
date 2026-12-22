@@ -1,4 +1,4 @@
-# Aplicativo GHC
+# GHC Multi-AI para Windows
 
 Consulte o [README principal](../README.md) para uma visão geral e o
 [guia do GHC](guia.md) para requisitos, instalação, permissões, segurança e testes.

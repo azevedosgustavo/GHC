@@ -1,4 +1,4 @@
-# Guia do GHC
+# Guia do GHC Multi-AI
 
 Para uma apresentação rápida do projeto, consulte o [README principal](../README.md).
 
@@ -375,3 +375,10 @@ python -m unittest discover -s installer\tests -v
 Os testes do instalador usam uma pasta temporária e não exercitam a integração
 real com o Registro, atalhos, bandeja ou inicialização do Windows. Também não
 testam login, chat ou imagens contra o serviço real.
+
+
+## Nome do aplicativo
+
+GHC Multi-AI é o aplicativo do projeto **General Harness Core (GHC)**.
+O executável continua sendo `GHC.exe`. Para o histórico do nome, consulte o
+[README do projeto](../README.md#origem-do-nome).

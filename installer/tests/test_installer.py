@@ -59,9 +59,10 @@ class InstallerTest(unittest.TestCase):
                 mock.patch.object(ins.tk, "StringVar"), \
                 mock.patch.object(ins.tk, "BooleanVar"):
             ins.Wizard(self.tmp, (10, 0, 22631, 0, 1))
-        title.assert_called_once_with("Instalar GHC - Gihub Harness Copilot %s" % ins.VERSION)
-        self.assertTrue(any(call.kwargs.get("text") == "GHC - Gihub Harness Copilot"
+        title.assert_called_once_with("Instalar General Harness Core %s" % ins.VERSION)
+        self.assertTrue(any(call.kwargs.get("text") == "General Harness Core"
                             for call in label.call_args_list))
+        self.assertEqual(ins.LNK_NAME, "GHC Multi-AI.lnk")
 
     def test_windows_version_and_runtime_selection(self):
         for version in ((5, 1, 2600, 3, 1), (6, 0, 6000, 0, 1), (6, 0, 6001, 1, 1)):

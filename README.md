@@ -1,9 +1,10 @@
-# GHC — GitHub Copilot Harness
+# GHC Multi-AI
 
 ## Propósito do projeto
 
-O GHC é um harness desktop para usar o GitHub Copilot no Windows. Ele reúne
-chat, skills e ferramentas para auxiliar em tarefas de desenvolvimento.
+GHC Multi-AI é o aplicativo para Windows do projeto **General Harness Core (GHC)**.
+Ele reúne o chat do GitHub Copilot, arquivos, skills e ferramentas locais para
+auxiliar em tarefas de desenvolvimento em computadores novos e antigos.
 
 ## Versões do Windows compatíveis
 
@@ -48,7 +49,7 @@ serviço. O instalador, quando disponível, fica na página de
   modos **Somente bate-papo**, **Manual** e **Piloto automático**.
 - **Interface:** temas claro, escuro e sistema, cor de destaque Aero quando
   disponível, bandeja do sistema, operação em segundo plano.
-  ##**Multilingual:** adicionado suporte multilingual ao sistema, para Portugues Brasileiro e Ingles.
+- **Idiomas:** interface disponível em português do Brasil e inglês.
 - **Sobre e ajuda:** o botão `? Sobre` mostra as versões do Windows e do GHC,
   consulta a última release no GitHub e reúne links para o manual, suporte, site
   e repositório. O link de licença só é habilitado quando um `License.md` com
@@ -74,3 +75,10 @@ ainda permite ler arquivos da pasta de trabalho.
 
 Consulte o [guia do GHC](app/guia.md) para detalhes de uso, permissões,
 privacidade, instalação, compilação e testes.
+
+## Origem do nome
+
+Nas primeiras versões, GHC significava *GitHub Copilot Harness*. Com a v0.2.0,
+o projeto mantém a sigla e adota o nome **General Harness Core**. O nome do
+aplicativo, **GHC Multi-AI**, reflete o plano de integrar outros motores de IA
+em versões futuras. Na v0.2.0, a integração continua sendo com o GitHub Copilot.

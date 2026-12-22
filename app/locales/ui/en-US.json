@@ -1,16 +1,16 @@
 {
   "tray": {
-    "tooltip": "GHC",
+    "tooltip": "GHC Multi-AI",
     "open": "Open",
     "check_updates": "Check for updates",
     "exit": "Exit",
     "icon_error": "Could not load the tray icon; the default icon will be used.",
-    "notify_title": "Copilot Harness",
+    "notify_title": "GHC Multi-AI",
     "notify_permission": "Command awaiting permission.",
     "notify_ready": "Response ready."
   },
   "menu": {
-    "ghc": "GHC",
+    "ghc": "Menu",
     "settings": "Settings",
     "about": "About",
     "conversation": "Conversation",
@@ -20,7 +20,7 @@
     "delete_chat": "Delete selected conversation"
   },
   "sidebar": {
-    "subtitle": "COPILOT HARNESS",
+    "subtitle": "GENERAL HARNESS CORE",
     "new_chat": "+   New chat",
     "conversations_header": "CONVERSATIONS",
     "right_click_hint": "Right-click for options",
@@ -30,9 +30,9 @@
     "temporary_suffix": " (temporary)"
   },
   "topbar": {
-    "app_title": "GHC - Github Copilot Harness for Windows",
+    "app_title": "GHC Multi-AI",
     "default_chat_title": "New chat",
-    "brand_title": "GHC",
+    "brand_title": "GHC Multi-AI",
     "about": "About",
     "attach_hint": "Attach files",
     "clear_hint": "Clear attachments"
@@ -95,9 +95,9 @@
     "dialog_title": "Models"
   },
   "about": {
-    "title": "About GHC",
-    "heading": "About GHC",
-    "subtitle": "GitHub Copilot Harness — desktop chat and coding assistant.",
+    "title": "About GHC Multi-AI",
+    "heading": "About GHC Multi-AI",
+    "subtitle": "General Harness Core — desktop chat, coding and automation assistant.",
     "windows_version": "Windows version",
     "installed_version": "Installed GHC version",
     "latest_version": "Latest version on GitHub",
@@ -141,7 +141,7 @@
     "menu_font_label": "Menu font size (8–24)",
     "chat_font_label": "Chat font size (8–30)",
     "logout": "Sign out",
-    "about": "About GHC",
+    "about": "About",
     "save": "Save",
     "cancel": "Cancel",
     "limits_error": "Limits: context 0–10,000,000; menu font 8–24; chat font 8–30.",
@@ -229,7 +229,7 @@
     "dialog_title": "Sign in",
     "need_login_title": "Sign in",
     "need_login_msg": "Sign in first.",
-    "prompt": "Sign in with your GitHub account with a Copilot subscription.",
+    "prompt": "Sign in with a GitHub account that has access to GitHub Copilot.",
     "sign_in_btn": "Sign in with GitHub",
     "open_device_btn": "Open github.com/login/device",
     "copy_code_btn": "Copy code",

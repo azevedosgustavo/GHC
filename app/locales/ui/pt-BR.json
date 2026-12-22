@@ -1,16 +1,16 @@
 {
   "tray": {
-    "tooltip": "GHC",
+    "tooltip": "GHC Multi-AI",
     "open": "Abrir",
     "check_updates": "Verificar atualizações",
     "exit": "Sair",
     "icon_error": "Não foi possível carregar o ícone da bandeja; será usado o ícone padrão.",
-    "notify_title": "Copilot Harness",
+    "notify_title": "GHC Multi-AI",
     "notify_permission": "Comando aguardando permissão.",
     "notify_ready": "Resposta pronta."
   },
   "menu": {
-    "ghc": "GHC",
+    "ghc": "Menu",
     "settings": "Configurações",
     "about": "Sobre",
     "conversation": "Conversa",
@@ -20,7 +20,7 @@
     "delete_chat": "Excluir conversa selecionada"
   },
   "sidebar": {
-    "subtitle": "COPILOT HARNESS",
+    "subtitle": "GENERAL HARNESS CORE",
     "new_chat": "+   Nova conversa",
     "conversations_header": "CONVERSAS",
     "right_click_hint": "Botão direito para opções",
@@ -30,9 +30,9 @@
     "temporary_suffix": " (temporário)"
   },
   "topbar": {
-    "app_title": "GHC - Github Copilot Harness for Windows",
+    "app_title": "GHC Multi-AI",
     "default_chat_title": "Nova conversa",
-    "brand_title": "GHC",
+    "brand_title": "GHC Multi-AI",
     "about": "Sobre",
     "attach_hint": "Anexar arquivos",
     "clear_hint": "Limpar anexos"
@@ -95,9 +95,9 @@
     "dialog_title": "Modelos"
   },
   "about": {
-    "title": "Sobre o GHC",
-    "heading": "Sobre o GHC",
-    "subtitle": "GitHub Copilot Harness — cliente desktop de chat e assistência.",
+    "title": "Sobre o GHC Multi-AI",
+    "heading": "Sobre o GHC Multi-AI",
+    "subtitle": "General Harness Core — cliente desktop de chat, assistência e automação.",
     "windows_version": "Versão do Windows",
     "installed_version": "Versão instalada do GHC",
     "latest_version": "Última versão no GitHub",
@@ -141,7 +141,7 @@
     "menu_font_label": "Fonte do menu (8–24)",
     "chat_font_label": "Fonte da conversa (8–30)",
     "logout": "Sair da conta",
-    "about": "Sobre o GHC",
+    "about": "Sobre",
     "save": "Salvar",
     "cancel": "Cancelar",
     "limits_error": "Limites: contexto 0–10.000.000; fonte do menu 8–24; conversa 8–30.",
@@ -229,7 +229,7 @@
     "dialog_title": "Login",
     "need_login_title": "Login",
     "need_login_msg": "Faça login primeiro.",
-    "prompt": "Entre com sua conta GitHub com assinatura Copilot.",
+    "prompt": "Entre com uma conta GitHub que tenha acesso ao GitHub Copilot.",
     "sign_in_btn": "Entrar com GitHub",
     "open_device_btn": "Abrir github.com/login/device",
     "copy_code_btn": "Copiar código",

@@ -1,9 +1,10 @@
-# GHC (GitHub Copilot Harness) - Non-Commercial & Exclusive Commercial Rights License
+# General Harness Core (GHC) - Non-Commercial & Exclusive Commercial Rights License
 
 **Copyright (c) 2026 Gustavo Azevedo and CASP TI - Consultoria Azevedo Soluções e Planejamento em TI (https://caspti.com.br) (collectively, the "Licensor").**
 All rights reserved, except as expressly granted below.
 
-- **Project:** GHC (GitHub Copilot Harness)
+- **Project:** General Harness Core (GHC)
+- **Application:** GHC Multi-AI
 - **Repository:** https://github.com/azevedosgustavo/GHC
 - **Website:** https://ghc-harness.vercel.app/
 
