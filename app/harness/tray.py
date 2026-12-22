@@ -6,6 +6,8 @@ import ctypes
 import sys
 import threading
 
+from .uiTranslations import t
+
 IS_WIN = sys.platform == "win32"
 CLASS_NAME = "CopilotHarnessTray"
 
@@ -98,12 +100,13 @@ def signal_existing():
 class Tray:
     """Callbacks run on the tray thread; keep them thread-safe (e.g. queue.put)."""
 
-    def __init__(self, tooltip, on_show, on_quit, on_update=None, icon_path=None):
+    def __init__(self, tooltip, on_show, on_quit, on_update=None, icon_path=None, labels=None):
         self.tooltip = tooltip[:127]
         self.on_show = on_show
         self.on_quit = on_quit
         self.on_update = on_update
         self.icon_path = icon_path
+        self.labels = dict(labels) if labels else {}
         self.icon_error = None
         self._icon = None
         self._owns_icon = False
@@ -151,7 +154,7 @@ class Tray:
                                               user32.GetSystemMetrics(50), 0x10)
                 self._owns_icon = bool(self._icon)
                 if not self._icon:
-                    self.icon_error = "Não foi possível carregar o ícone da bandeja; será usado o ícone padrão."
+                    self.icon_error = self._label("icon_error", "tray.icon_error")
             if not self._icon:
                 self._icon = user32.LoadIconW(None, ctypes.c_void_p(IDI_APPLICATION))
             self._proc = WNDPROC(self._wndproc)  # keep a reference or it gets collected
@@ -207,13 +210,16 @@ class Tray:
             return 0
         return user32.DefWindowProcW(hwnd, msg, wp, lp)
 
+    def _label(self, name, key):
+        return self.labels.get(name) or t(key)
+
     def _menu(self, hwnd):
         menu = user32.CreatePopupMenu()
-        user32.AppendMenuW(menu, MF_STRING, 1, "Abrir")
+        user32.AppendMenuW(menu, MF_STRING, 1, self._label("open", "tray.open"))
         if self.on_update:
-            user32.AppendMenuW(menu, MF_STRING, 3, "Verificar atualizações")
+            user32.AppendMenuW(menu, MF_STRING, 3, self._label("check_updates", "tray.check_updates"))
         user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
-        user32.AppendMenuW(menu, MF_STRING, 2, "Sair")
+        user32.AppendMenuW(menu, MF_STRING, 2, self._label("exit", "tray.exit"))
         pt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
         user32.SetForegroundWindow(hwnd)  # required so the menu closes when clicking elsewhere

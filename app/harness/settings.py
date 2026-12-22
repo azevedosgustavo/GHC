@@ -6,6 +6,7 @@ from .auth import CONFIG_DIR
 
 SETTINGS_FILE = os.path.join(CONFIG_DIR, "settings.json")
 DEFAULTS = {"theme": "system", "permission": "chat", "model": "Automático (GHC)",
+            "language": "en-US",
             "instructions": "", "context_chars": 0, "browser": "",
             "menu_font_size": 10, "chat_font_size": 10,
             "files_dir": os.path.join(CONFIG_DIR, "files"), "skills": []}

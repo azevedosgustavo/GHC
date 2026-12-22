@@ -138,7 +138,7 @@ class GuiPromptTest(unittest.TestCase):
             mock.patch.object(gui, "Store", return_value=store),
             mock.patch.object(gui, "load_mode", return_value="light"),
             mock.patch.object(gui, "load_settings", return_value={
-                "theme": "light", "permission": "chat", "model": AUTO_MODEL,
+                "theme": "light", "permission": "chat", "model": AUTO_MODEL, "language": "pt-BR",
                 "instructions": "", "context_chars": 0, "browser": "",
                 "menu_font_size": 10, "chat_font_size": 10, "files_dir": self.files_dir}),
             mock.patch.object(gui.Tray, "start", return_value=False),
@@ -176,12 +176,12 @@ class GuiPromptTest(unittest.TestCase):
         self.assertIsNone(self.app.pending_prompt)
 
     def test_auto_mode_requires_inline_approval(self):
-        self.app.permission_var.set(self.gui.PERMISSION_LABELS["auto"])
+        self.app.permission_var.set(self.gui._permission_labels()["auto"])
         self.app._change_permission(None)
         self.assertEqual(self.app.permission_mode, "chat")
         self.app._answer_prompt(False)
         self.assertEqual(self.app.permission_mode, "chat")
-        self.app.permission_var.set(self.gui.PERMISSION_LABELS["auto"])
+        self.app.permission_var.set(self.gui._permission_labels()["auto"])
         self.app._change_permission(None)
         self.app._answer_prompt(True)
         self.assertEqual(self.app.permission_mode, "auto")
@@ -192,7 +192,7 @@ class GuiPromptTest(unittest.TestCase):
         self.app.client = mock.Mock()
         self.app.input.insert("1.0", "Olá")
         for approved in (False, True):
-            self.app.permission_var.set(self.gui.PERMISSION_LABELS["auto"])
+            self.app.permission_var.set(self.gui._permission_labels()["auto"])
             self.app._change_permission(None)
             self.assertEqual(self.app.body.winfo_manager(), "pack")
             self.assertIsNotNone(self.app.pending_prompt)

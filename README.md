@@ -47,13 +47,15 @@ serviço. O instalador, quando disponível, fica na página de
 - **Comandos:** execução de código e scripts Python, CMD e PowerShell;
   modos **Somente bate-papo**, **Manual** e **Piloto automático**.
 - **Interface:** temas claro, escuro e sistema, cor de destaque Aero quando
-  disponível, bandeja do sistema e operação em segundo plano.
+  disponível, bandeja do sistema, operação em segundo plano.
+  ##**Multilingual:** adicionado suporte multilingual ao sistema, para Portugues Brasileiro e Ingles.
 - **Sobre e ajuda:** o botão `? Sobre` mostra as versões do Windows e do GHC,
   consulta a última release no GitHub e reúne links para o manual, suporte, site
   e repositório. O link de licença só é habilitado quando um `License.md` com
   conteúdo estiver publicado no GitHub.
-- **Configurações:** modelo, instruções pessoais, limite de contexto, fontes,
-  navegador, pasta de arquivos e modo de permissão.
+- **Configurações:** modelo, idioma da interface (com aviso de reinício ao
+  alterar), instruções pessoais, limite de contexto, fontes, navegador, pasta
+  de arquivos e modo de permissão.
 - **Instalador:** requer Windows Vista SP2 ou superior, cria um inventário
   inicial de aplicativos instalados e oferece, a partir do Windows 8.1, um
   runtime Python mais recente como opção experimental. Na branch v0.2.0, o

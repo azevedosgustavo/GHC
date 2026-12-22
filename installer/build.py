@@ -185,6 +185,7 @@ def main():
         "--workpath", os.path.join(build, "work-app"), "--specpath", build, *icon,
         *layout, *shim,
         "--add-data", assets + os.pathsep + "assets",
+        "--add-data", os.path.join(app, "locales") + os.pathsep + "locales",
         os.path.join(app, "run_ghc.py"))
     src = os.path.join(build, "app", "GHC")
     copy_python_runtime(os.path.join(src, "python-runtime"), crt_files)

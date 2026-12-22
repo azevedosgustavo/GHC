@@ -8,7 +8,7 @@ a = Analysis(
     ['run_ghc.py'],
     pathex=[],
     binaries=[],
-    datas=[('skill', 'skill')],
+    datas=[('skill', 'skill'), ('locales', 'locales')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

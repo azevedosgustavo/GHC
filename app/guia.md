@@ -239,8 +239,11 @@ versão do sistema, informa a falha e não instala.
 Na branch v0.2.0, o setup detecta o idioma de exibição do Windows: usa português para idiomas
 portugueses e inglês para os demais. Ele registra o idioma inicial em
 `~/.copilot-harness/settings.json` sem substituir uma preferência existente.
-O desinstalador usa a preferência salva, quando disponível. Essa configuração
-inicial não altera, por si só, o idioma da interface do aplicativo.
+O desinstalador usa a preferência salva, quando disponível. O aplicativo GHC
+carrega os textos da interface e do tray a partir de `locales/ui/` (apenas o
+idioma ativo na inicialização, com fallback seguro para `en-US` se faltar
+alguma chave ou se não houver `settings.json`). É possível alterar o idioma em
+**Configurações → Geral → Idioma**, reiniciando o GHC para aplicar a mudança.
 
 No Vista SP2 e no Windows 7, o setup procura Firefox ou Supermium registrados
 no Windows. Se nenhum for encontrado, oferece baixar e iniciar o instalador

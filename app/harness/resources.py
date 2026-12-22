@@ -12,3 +12,8 @@ def installation_dir():
 def asset_path(name):
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     return os.path.join(base, "assets", name)
+
+
+def locale_path(category, language):
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    return os.path.join(base, "locales", category, language + ".json")

@@ -43,8 +43,10 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
 - `README.md`: apresentação e recursos; `app/guia.md`: uso, limitações,
   segurança, build e testes; `app/README.md`: execução e dados locais;
   `installer/README.md`: empacotamento e artefatos do instalador.
-- `app/harness/gui.py`, `theme.py`, `tray.py`: interface Tkinter, temas,
-  adaptação visual e bandeja. Preserve a experiência e teste mudanças visuais.
+- `app/harness/gui.py`, `theme.py`, `tray.py`, `uiTranslations.py`: interface
+  Tkinter, temas, adaptação visual, bandeja e traduções da UI carregadas de
+  `app/locales/ui/` (`pt-BR.json` e `en-US.json`). Preserve a experiência e
+  teste mudanças visuais e de idioma.
 - `agent.py`, `tools.py`, `client.py`, `model_router.py`: ciclo do agente,
   ferramentas, serviço Copilot e seleção/fallback de modelos.
 - `attachments.py`, `managed_files.py`, `canvas.py`: anexos, cópias
@@ -52,7 +54,8 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
 - `skills.py` e `app/skill/`: descoberta e carregamento de skills do GHC.
   `.github/skills/` contém skills de desenvolvimento para o Copilot no VS Code;
   não confunda os dois mecanismos.
-- `auth.py`, `storage.py`, `settings.py`: autenticação, histórico e preferências.
+- `auth.py`, `storage.py`, `settings.py`, `resources.py`: autenticação,
+  histórico, preferências e resolução de caminhos (incluindo `locale_path`).
 - `installer/build.py`, `installer/installer/`, `installer/tests/`: montagem,
   instalação e testes do setup. `app/harness/__init__.py` define a versão.
 - `installer/installer/python_runtime.py`, quando presente na branch: detecção
@@ -107,9 +110,15 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
   sobrescreva escolhas já configuradas) e dados históricos/estruturados do usuário
   (conversas, credenciais e memórias) no `ghc.sqlite3`.
 - Mantenha textos de interface separados dos prompts de sistema, carregando apenas
-  o idioma ativo na inicialização para economizar RAM e disco. Novas skills do
-  GHC devem ser escritas preferencialmente em inglês conciso, preservando as
-  skills existentes até validação individual.
+  o idioma ativo na inicialização para economizar RAM e disco. Na branch
+  `v0.2.0`, a interface e o tray já usam `app/harness/uiTranslations.py` com
+  `app/locales/ui/{pt-BR,en-US}.json` (fallback *lazy* para `en-US`, chave
+  `language` em `settings.json`, aviso de reinício ao alterar). Os prompts de
+  sistema (`sysTranslations.py` / `locales/system_prompts/`) permanecem
+  previstos na issue #38. Preserve valores internos persistidos (como
+  `AUTO_MODEL` `"Automático (GHC)"`, chaves de tema/permissão e prefixos de
+  anexos no SQLite). Novas skills do GHC devem ser escritas preferencialmente
+  em inglês conciso, preservando as skills existentes até validação individual.
 - Para novas telas secundárias e redução de RAM, prefira *lazy import* estático
   validado no build com PyInstaller 6.22.3, recursos/imagens locais à janela com
   limpeza ao fechar e APIs Win32 estáveis do Windows Vista SP2 (32 bits) ao 11
