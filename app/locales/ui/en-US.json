@@ -52,6 +52,9 @@
     "bot_role": "Copilot"
   },
   "permissions": {
+    "cli_yes": "y",
+    "cli_confirm": "Allow this execution? [y/N]",
+    "chat_refusal": "Chat only mode does not provide the tools or permission to perform this action on your computer. Switch to Manual or Autopilot and ask again.",
     "chat": "Chat only",
     "manual": "Manual",
     "auto": "Autopilot",

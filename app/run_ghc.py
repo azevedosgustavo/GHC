@@ -24,6 +24,7 @@ def self_test(report):
         import harness.tools
         import harness.tray
         import harness.uiTranslations
+        import harness.sysTranslations
         import subprocess
 
         tkinter.Tcl().eval("info patchlevel")
@@ -36,6 +37,7 @@ def self_test(report):
             path = harness.resources.locale_path("ui", lang)
             if not os.path.isfile(path):
                 raise RuntimeError("Recurso de idioma ausente: " + path)
+        harness.sysTranslations.prompt("system")
         ssl.create_default_context()
         import tempfile
         # Temp files instead of pipes: a grandchild holding a pipe would block a timed-out wait.

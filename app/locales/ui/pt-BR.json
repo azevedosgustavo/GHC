@@ -52,6 +52,9 @@
     "bot_role": "Copilot"
   },
   "permissions": {
+    "cli_yes": "s",
+    "cli_confirm": "Permitir esta execução? [s/N]",
+    "chat_refusal": "No momento, o modo Somente bate-papo não disponibiliza as ferramentas nem a permissão necessárias para realizar essa ação na máquina. Mude para Manual ou Piloto automático e me peça novamente.",
     "chat": "Somente bate-papo",
     "manual": "Manual",
     "auto": "Piloto automático",

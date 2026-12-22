@@ -244,6 +244,18 @@ carrega os textos da interface e do tray a partir de `locales/ui/` (apenas o
 idioma ativo na inicialização, com fallback seguro para `en-US` se faltar
 alguma chave ou se não houver `settings.json`). É possível alterar o idioma em
 **Configurações → Geral → Idioma**, reiniciando o GHC para aplicar a mudança.
+No chat gráfico e no terminal, você pode escrever em qualquer idioma. A cada
+envio, inclusive em conversas existentes, o GHC pede ao modelo que responda
+no idioma configurado. As instruções do aplicativo usam um único catálogo em
+inglês; não há tradução automática de histórico, skills, caminhos ou argumentos
+de comandos. A escolha de idioma não altera as confirmações nem as permissões.
+Isso inclui as skills `Sys` do próprio GHC: o modelo consulta o catálogo por
+intenção e carrega a skill relevante pelo identificador, sem exigir que o
+pedido esteja no idioma da skill. O prefixo não concede permissão de execução.
+Skills existentes não são reescritas na reinstalação.
+Por exemplo, em **Somente bate-papo**, “abra o relatório de texto e resuma”
+permite ler o arquivo da pasta de trabalho. “Abra o relatório no Bloco de Notas”
+exige iniciar um aplicativo e é bloqueado, independentemente do idioma do pedido.
 
 No Vista SP2 e no Windows 7, o setup procura Firefox ou Supermium registrados
 no Windows. Se nenhum for encontrado, oferece baixar e iniciar o instalador

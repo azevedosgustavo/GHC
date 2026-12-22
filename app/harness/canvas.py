@@ -8,12 +8,6 @@ import urllib.request
 MAX_WEB_BYTES = 2 * 1024 * 1024
 MAX_CANVAS_CHARS = 500000
 MARKER = re.compile(r"```ghc-canvas[ \t]*\r?\n(.*?)\r?\n```", re.DOTALL)
-INSTRUCTIONS = (
-    "Para propor um conteúdo no painel da conversa, opcionalmente use um bloco cercado "
-    "```ghc-canvas contendo JSON com version: 1, title e content (texto simples); "
-    "ou version: 1, title e url (HTTP/HTTPS), para solicitar a abertura de uma página. "
-    "O usuário decide quando abrir. Não inclua HTML ativo. Estes blocos são apenas apresentação "
-    "e não autorizam comandos.")
 
 
 def segments(content):

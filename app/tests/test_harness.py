@@ -11,7 +11,7 @@ from unittest import mock
 import urllib.error
 import zipfile
 
-from harness import tools
+from harness import tools, uiTranslations
 from harness.agent import run_agent
 from harness.attachments import display_content, make_content
 from harness import attachments, browsers, canvas, cli, managed_files, resources, settings, skills, tray, updates
@@ -943,6 +943,26 @@ class StorageTest(unittest.TestCase):
 
 
 class ClientTest(unittest.TestCase):
+    def test_resumed_chat_applies_reply_locale_without_translating_history(self):
+        from harness.sysTranslations import LEGACY_SYSTEM
+        self.addCleanup(uiTranslations.select, uiTranslations.active_language())
+        personal = 'Conserve «{référence}».'
+        header = LEGACY_SYSTEM + '\n\nInstruções pessoais do usuário:\n' + personal
+        messages = [{"role": "system", "content": header}, {"role": "user", "content": "日本語で説明"}]
+        client = ChatClient(mock.Mock(api_base="https://example.test"))
+        client.session.token.return_value = "test"
+        for locale in ("pt-BR", "en-US"):
+            uiTranslations.select(locale)
+            with mock.patch("harness.client.urllib.request.urlopen",
+                            return_value=self.stream_response([b'data: [DONE]'])) as send:
+                client.complete(messages)
+            sent = json.loads(send.call_args.args[0].data)["messages"]
+            self.assertIn("Reply to the user in " + locale, sent[0]["content"])
+            self.assertNotIn(LEGACY_SYSTEM, sent[0]["content"])
+            self.assertIn(personal, sent[0]["content"])
+            self.assertEqual(sent[1], messages[1])
+            self.assertEqual(messages[0]["content"], header)
+
     def test_progressive_skill_activation_sends_only_requested_body_and_discards_it_after_turn(self):
         session = mock.Mock(api_base="https://example.test")
         session.token.return_value = "test"
@@ -1038,7 +1058,7 @@ class ClientTest(unittest.TestCase):
             client.complete(messages)
             content = json.loads(urlopen.call_args.args[0].data)["messages"][0]["content"]
             self.assertIn(skill_dir, content)
-            self.assertIn("examine o catálogo de skills", content)
+            self.assertIn("Check the skill catalog", content)
             os.makedirs(os.path.join(skill_dir, "sub", "nested"))
             root = os.path.join(skill_dir, "primeira.md")
             nested = os.path.join(skill_dir, "sub", "nested", "SKILL.MD")
@@ -1741,6 +1761,10 @@ class UpdateTest(unittest.TestCase):
 
 
 class AgentPermissionsTest(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(uiTranslations.select, uiTranslations.active_language())
+        uiTranslations.select("pt-BR")
+
     @staticmethod
     def client():
         client = mock.Mock()
@@ -1770,23 +1794,23 @@ class AgentPermissionsTest(unittest.TestCase):
                     self.assertTrue(run_agent(client, messages, ".", mode=mode))
                 request = client.complete.call_args.args[0]
                 instructions = [m["content"] for m in request if m["role"] == "system"]
-                preferred = [s for s in instructions if "prefira run_python" in s]
+                preferred = [s for s in instructions if "Prefer run_python" in s]
                 if expected:
                     self.assertEqual(len(preferred), 1)
-                    self.assertIn("PowerShell e CMD", preferred[0])
-                    self.assertIn("Windows 10 e 11, PowerShell pode ser a melhor", preferred[0])
-                    self.assertIn("sem exigir Python primeiro", preferred[0])
+                    self.assertIn("PowerShell and CMD", preferred[0])
+                    self.assertIn("Windows 10/11 PowerShell may be best", preferred[0])
+                    self.assertIn("without trying Python first", preferred[0])
                     if expected == "geral":
-                        self.assertNotIn("limitações do PowerShell", preferred[0])
+                        self.assertNotIn("PowerShell limitations", preferred[0])
                     else:
                         self.assertIn(expected, preferred[0])
-                        self.assertIn("limitações do PowerShell", preferred[0])
-                    self.assertIn("permissões", preferred[0])
+                        self.assertIn("PowerShell limitations", preferred[0])
+                    self.assertIn("permissions", preferred[0])
                 else:
                     self.assertEqual(preferred, [])
                 self.assertEqual(messages[0]["content"], "instruções")
                 if mode == "chat":
-                    self.assertTrue(any("não chame ferramenta alguma" in s for s in instructions))
+                    self.assertTrue(any("call no tools" in s for s in instructions))
 
     def test_chat_blocks_even_unadvertised_command(self):
         client = self.client()
@@ -1810,12 +1834,13 @@ class AgentPermissionsTest(unittest.TestCase):
         request_messages = client.complete.call_args.args[0]
         self.assertEqual(request_messages[0]["role"], "system")
         self.assertEqual(request_messages[1]["role"], "system")
-        self.assertIn("não chame ferramenta alguma", request_messages[1]["content"])
-        self.assertIn("Não ofereça comandos, passos manuais ou alternativas", request_messages[1]["content"])
+        self.assertIn("call no tools", request_messages[1]["content"])
+        self.assertIn("Offer no commands, manual steps or workarounds", request_messages[1]["content"])
         self.assertEqual(messages[:2], original)
         self.assertNotIn("Somente bate-papo", messages[0]["content"])
 
     def test_chat_out_of_workspace_read_returns_brief_mode_response_without_tool_trace(self):
+        uiTranslations.select("en-US")
         client = mock.Mock()
         client.complete.return_value = {"role": "assistant", "content": None, "tool_calls": [
             {"id": "1", "function": {"name": "list_dir", "arguments": '{"path":".."}'}}]}
@@ -1826,9 +1851,24 @@ class AgentPermissionsTest(unittest.TestCase):
         self.assertEqual(client.complete.call_count, 1)
         on_tool.assert_not_called()
         on_text.assert_called_once_with(
-            "No momento, o modo Somente bate-papo não disponibiliza as ferramentas nem a permissão "
-            "necessárias para realizar essa ação na máquina. "
-            "Mude para Manual ou Piloto automático e me peça novamente.")
+            "Chat only mode does not provide the tools or permission to perform this action on your computer. "
+            "Switch to Manual or Autopilot and ask again.")
+
+    def test_chat_workspace_summary_can_read_without_launching_an_app(self):
+        client = mock.Mock()
+        client.complete.side_effect = [
+            {"role": "assistant", "content": None, "tool_calls": [
+                {"id": "read", "function": {"name": "read_file", "arguments": '{"path":"rapport.txt"}'}}]},
+            {"role": "assistant", "content": "Total: 17."}]
+        messages = [{"role": "user", "content": "Ouvre le rapport et résume-le."}]
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, "rapport.txt"), "w", encoding="utf-8") as report:
+                report.write("Total: 17")
+            self.assertTrue(run_agent(client, messages, root, mode="chat"))
+        policy = client.complete.call_args_list[0].args[0][0]["content"]
+        self.assertIn("read or summarize workspace files", policy)
+        self.assertIn("open a file in an app", policy)
+        self.assertEqual(messages[2], {"role": "tool", "tool_call_id": "read", "content": "1: Total: 17"})
 
     def test_manual_requires_approval_and_auto_runs(self):
         for mode, decision, expected in (("manual", False, False), ("manual", True, True),

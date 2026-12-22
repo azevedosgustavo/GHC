@@ -23,19 +23,23 @@ class ToolError(Exception):
     pass
 
 
+class OutsideWorkspace(ToolError):
+    pass
+
+
 def resolve(root, path):
     full = os.path.normcase(os.path.realpath(os.path.join(root, path)))
     r = os.path.normcase(os.path.realpath(root))
     if full != r and not full.startswith(r + os.sep):
-        raise ToolError("Caminho fora do workspace: %s" % path)
+        raise OutsideWorkspace("Caminho fora do workspace: %s" % path)
     return os.path.realpath(os.path.join(root, path))
 
 
-@tool("read_file", "Le um arquivo de texto somente dentro do workspace. Linhas numeradas a partir de 1.",
+@tool("read_file", "Read workspace text only. Line numbers start at 1.",
       {"type": "object", "properties": {
           "path": {"type": "string"},
-          "start_line": {"type": "integer", "description": "primeira linha (padrao 1)"},
-          "end_line": {"type": "integer", "description": "ultima linha (inclusive)"}},
+          "start_line": {"type": "integer", "description": "First line (default 1)"},
+          "end_line": {"type": "integer", "description": "Last line (inclusive)"}},
        "required": ["path"]})
 def read_file(root, path, start_line=1, end_line=None):
     full = resolve(root, path)
@@ -51,7 +55,7 @@ def read_file(root, path, start_line=1, end_line=None):
     return out + ("\n[truncado em %d bytes]" % MAX_BYTES if truncated else "")
 
 
-@tool("list_dir", "Lista um diretorio somente dentro do workspace (diretorios terminam com /).",
+@tool("list_dir", "List workspace entries only. Directories end in /.",
       {"type": "object", "properties": {"path": {"type": "string"}}})
 def list_dir(root, path="."):
     full = resolve(root, path or ".")
@@ -114,7 +118,7 @@ def _python_env():
     return env
 
 
-@tool("run_python", "Executa codigo Python, inclusive criar arquivos solicitados, com permissoes do usuario e sem isolamento.",
+@tool("run_python", "Run Python code, including requested file creation, with user privileges and no sandbox.",
       {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]},
       mutating=True)
 def run_python(root, code):
@@ -123,7 +127,7 @@ def run_python(root, code):
     return _run_process(root, [python_executable(), "-u", "-"], code.encode("utf-8"), _python_env())
 
 
-@tool("run_python_script", "Executa um arquivo Python pelo runtime do GHC, sem isolamento.",
+@tool("run_python_script", "Run a Python file with GHC's runtime, without a sandbox.",
       {"type": "object", "properties": {
           "path": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}}},
        "required": ["path"]}, mutating=True)
@@ -144,13 +148,13 @@ COMMAND_PARAMS = {"type": "object", "properties": {"command": {"type": "string"}
                   "required": ["command"]}
 
 
-@tool("run_cmd", "Executa um comando cmd no computador Windows, com as permissoes do usuario.",
+@tool("run_cmd", "Run a Windows CMD command with user privileges.",
       COMMAND_PARAMS, mutating=True)
 def run_cmd(root, command):
     return _run_command(root, os.environ.get("COMSPEC", "cmd.exe"), ["/d", "/s", "/c"], command)
 
 
-@tool("run_powershell", "Executa um comando PowerShell no computador Windows, com as permissoes do usuario.",
+@tool("run_powershell", "Run a Windows PowerShell command with user privileges.",
       COMMAND_PARAMS, mutating=True)
 def run_powershell(root, command):
     return _run_command(root, "powershell.exe", ["-NoProfile", "-NonInteractive", "-Command"], command)
@@ -164,8 +168,8 @@ def is_mutating(name):
     return name in _REGISTRY and _REGISTRY[name]["mutating"]
 
 
-def execute(root, name, arguments, allow_mutating=False):
-    """Runs a tool call; always returns a string (errors included)."""
+def execute(root, name, arguments, allow_mutating=False, raise_outside=False):
+    """Return text, optionally signaling a workspace denial to the chat loop."""
     if name not in _REGISTRY:
         return "Erro: ferramenta desconhecida %s" % name
     if is_mutating(name) and not allow_mutating:
@@ -175,5 +179,9 @@ def execute(root, name, arguments, allow_mutating=False):
         if not isinstance(args, dict):
             raise ToolError("Os argumentos devem ser um objeto JSON.")
         return _REGISTRY[name]["fn"](root, **args) or "(vazio)"
+    except OutsideWorkspace as e:
+        if raise_outside:
+            raise
+        return "Erro: %s" % e
     except (ToolError, TypeError, ValueError, OSError) as e:
         return "Erro: %s" % e

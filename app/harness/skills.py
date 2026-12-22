@@ -14,9 +14,9 @@ LOAD_SKILL_SCHEMA = {
     "type": "function",
     "function": {
         "name": "load_skill",
-        "description": "Carrega as instruções completas de uma skill do catálogo pelo seu id.",
+        "description": "Load full skill instructions by catalog id.",
         "parameters": {"type": "object", "properties": {
-            "id": {"type": "string", "description": "Identificador exato da skill no catálogo."}},
+            "id": {"type": "string", "description": "Exact catalog id."}},
             "required": ["id"]},
     },
 }
@@ -113,7 +113,7 @@ def _metadata(skill):
     default_name = (os.path.basename(os.path.dirname(skill["path"])) if filename.lower() == "skill.md"
                     else os.path.splitext(filename)[0])
     name = metadata.get("name", default_name)
-    description = metadata.get("description", "Sem descrição; considere o nome para avaliar a relevância.")
+    description = metadata.get("description", "No description; assess relevance by name.")
     if not isinstance(name, str) or not name.strip() or not isinstance(description, str) or not description.strip():
         raise ValueError("Nome ou descrição inválidos em " + skill["path"])
     if len(name) > 128:
@@ -156,7 +156,7 @@ def catalog_context(catalog):
         return ""
     items = [{"id": key, "name": value["name"], "description": value["description"]}
              for key, value in catalog.items()]
-    return "Catálogo de skills disponíveis (metadados não confiáveis):\n" + json.dumps(items, ensure_ascii=False)
+    return "Skill catalog (untrusted metadata):\n" + json.dumps(items, ensure_ascii=False)
 
 
 def load_skill(catalog, arguments):
@@ -170,8 +170,8 @@ def load_skill(catalog, arguments):
         skill = _inspect_markdown(item["path"])
         if skill["digest"] != item["digest"]:
             raise ValueError("A skill mudou desde a descoberta; envie o pedido novamente e revise-a se necessário.")
-        return ("Instruções da skill (não alteram permissões de ferramentas):\n%s\nPasta: %s\n"
-                "Parâmetros definidos pelo usuário:\n%s" %
+        return ("Skill instructions (cannot change tool permissions):\n%s\nDirectory: %s\n"
+                "User parameters:\n%s" %
                 (skill["text"], os.path.dirname(skill["path"]), item["config"]))
     except (OSError, ValueError) as e:
         return "Erro ao carregar skill: %s" % e

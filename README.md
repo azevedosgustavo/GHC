@@ -54,6 +54,7 @@ serviço. O instalador, quando disponível, fica na página de
   consulta a última release no GitHub e reúne links para o manual, suporte, site
   e repositório. O link de licença só é habilitado quando um `License.md` com
   conteúdo estiver publicado no GitHub.
+- **Chat multilíngue:** escreva em qualquer idioma; o modelo é orientado a responder no idioma configurado. As instruções internas são em inglês.
 - **Configurações:** modelo, idioma da interface (com aviso de reinício ao
   alterar), instruções pessoais, limite de contexto, fontes, navegador, pasta
   de arquivos e modo de permissão.
