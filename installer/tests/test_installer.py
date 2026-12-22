@@ -27,6 +27,8 @@ def load_build():
 
 class InstallerTest(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(ins.setup_translations.select, ins.setup_translations.language)
+        ins.setup_translations.select("pt-BR")
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.tmp = temporary.name
