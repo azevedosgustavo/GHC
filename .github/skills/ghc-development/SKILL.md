@@ -1,6 +1,7 @@
 ---
 name: ghc-development
-description: Desenvolver, corrigir, testar, revisar, compilar, buildar ou gerar o instalador do GHC, harness desktop do GitHub Copilot para Windows, preservando sua arquitetura, experiência e compatibilidade.
+
+description: Use ao desenvolver, corrigir, testar, revisar ou compilar o GHC Multi-AI, aplicativo Windows do projeto General Harness Core (GHC), gerar seu instalador ou avaliar a segurança das dependências.
 ---
 
 # Especialista em desenvolvimento do GHC
@@ -12,9 +13,10 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
 
 ## Direção do produto
 
-- O GHC é um harness desktop para GitHub Copilot, voltado também a tarefas de
-  desenvolvimento. Priorize uma experiência de assistente de código inteligente,
-  não um harness genérico.
+- Na v0.2.0, **General Harness Core (GHC)** é o projeto e **GHC Multi-AI** é o
+  aplicativo para Windows. **GitHub Copilot** é a integração atual, não o nome
+  do produto. Não anuncie motores planejados como disponíveis nem renomeie
+  identificadores técnicos como `GHC.exe`, `C:\GHC` e `ghc.sqlite3` ao atualizar a marca.
 - Preserve chat, arquivos, skills, modos de permissão e operação em segundo
   plano. Diferencie recursos implementados de ideias e issues futuras.
 - O usuário confirmou o funcionamento do build oficial com PythonVista 3.15.3
@@ -113,9 +115,17 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
   o idioma ativo na inicialização para economizar RAM e disco. Na branch
   `v0.2.0`, a interface e o tray já usam `app/harness/uiTranslations.py` com
   `app/locales/ui/{pt-BR,en-US}.json` (fallback *lazy* para `en-US`, chave
-  `language` em `settings.json`, aviso de reinício ao alterar). Os prompts de
-  sistema (`sysTranslations.py` / `locales/system_prompts/`) permanecem
-  previstos na issue #38. Preserve valores internos persistidos (como
+  `language` em `settings.json`, aviso de reinício ao alterar). A implementação
+  da #38 usa `app/harness/sysTranslations.py` com um único catálogo interno
+  `app/locales/system_prompts/en-US.json`; não duplique prompts por idioma da UI.
+  GUI e CLI aceitam pedidos em qualquer idioma e orientam o modelo a responder
+  no configurado. Aplique a política na requisição, sem migrar o histórico nem
+  traduzir instruções pessoais, conteúdo citado, caminhos ou argumentos de ferramentas.
+  Mantenha idioma e permissões no harness; procedimentos ficam nas skills `Sys`
+  carregadas por intenção e ID exato. Nenhuma skill autoriza execução. No modo
+  Somente bate-papo, diferencie ler texto no workspace de abri-lo em outro aplicativo.
+  Use o aviso localizado do harness, sem fixar a resposta na língua da skill.
+  Preserve valores internos persistidos (como
   `AUTO_MODEL` `"Automático (GHC)"`, chaves de tema/permissão e prefixos de
   anexos no SQLite). Novas skills do GHC devem ser escritas preferencialmente
   em inglês conciso, preservando as skills existentes até validação individual.
@@ -139,6 +149,13 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
 - Testes automatizados não provam integração real com Copilot, aparência da
   interface, instalador ou compatibilidade de todos os sistemas. Informe o
   que foi efetivamente testado e o que permanece sem validação.
+- Em testes que comparam mensagens traduzidas, selecione o idioma esperado e
+  restaure o catálogo anterior ao terminar. Para testar a detecção, simule o
+  idioma na API do Windows, não na função cuja decisão está sendo verificada.
+- Para homologar a #38, use dados fictícios, entrada e idioma configurado
+  diferentes, e verifique a seleção da skill, a confirmação Manual e a recusa
+  sem execução. Testes simulados não comprovam seleção pelo modelo real nem
+  economia de tokens; compare o mesmo modelo, contexto e tarefa antes de alegá-la.
 - Em testes do CI Windows, evite nomes de arquivo reservados do Windows
   (`AUX`, `CON`, `NUL`, `PRN`, `COM1`–`COM9`, `LPT1`–`LPT9`), inclusive quando
   houver extensão; por exemplo, `aux.txt` não é um nome seguro. Testes de
@@ -160,6 +177,12 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
   O segundo executa scripts; confirme seu `PYTHONHOME`, imports e execução
   real em ambiente temporário. A opção Python.org do setup não substitui o
   Python embutido no executável.
+- Ao revisar dependências (issue #75), confira os marcadores de versão do Python
+  em `app/requirements.txt`, os pacotes de `installer/requirements.txt` e o que
+  o setup efetivamente distribui ou instala. Cruze as versões com avisos do PyPI
+  ou GitHub e distinga pacote afetado de funcionalidade usada pelo aplicativo.
+  Valide correções nos runtimes e Windows envolvidos; não extrapole uma análise
+  da branch para um instalador publicado sem verificar seu conteúdo.
 - Antes de instalar software, alterar o sistema ou encerrar processos, obtenha
   a autorização necessária e identifique precisamente o alvo. Não altere o
   runtime privado do GHC para preparar o ambiente de desenvolvimento.
@@ -289,6 +312,10 @@ Consulte `app/guia.md` e `installer/build.py` se o fluxo mudar.
   Actions, enquanto um tag como `v0.2.0-rc.1` também aciona a publicação da
   release como pré-release. A versão em `app/harness/__init__.py` precisa
   corresponder à parte `X.Y.Z` do tag.
+- Um commit local ou `git pull` não dispara esse workflow. Após um push autorizado,
+  confira a execução pelo SHA enviado. Em caso de falha, identifique a primeira
+  etapa que falhou; um aviso de runtime Node.js de uma action não é, por si só,
+  falha do build nem vulnerabilidade do aplicativo distribuído.
 - No fluxo atual, o workflow `build` roda em `push` de tags `v*`; aprovação ou
   merge de PR, por si só, não inicia a publicação. Após o merge da versão,
   confirme que `vX.Y.Z` ainda não existe, crie-o no commit mesclado e envie-o
