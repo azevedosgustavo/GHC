@@ -10,20 +10,19 @@ auxiliar em tarefas de desenvolvimento em computadores novos e antigos.
 
 Versões desktop, conforme testes relatados:
 
-- Windows Vista SP2 — 32 e 64 bits
+- Windows Vista SP2
 - Windows 7
 - Windows 8
 - Windows 8.1
 - Windows 10
 - Windows 11
-- Windows Server (requer validação específica).
+- Windows Server 2008 SP2 ou Superior
 
 ## Softwares adicionais necessários
 
-Para usar o chat, são necessários conexão com o GitHub e uma conta com acesso
-ao GitHub Copilot. Os modelos e recursos disponíveis dependem da conta e do
-serviço. O instalador, quando disponível, fica na página de
-[releases](https://github.com/azevedosgustavo/GHC/releases).
+Para usar o chat, são necessários conexão com o GitHub e uma assinatura do GitHub Copilot Pro ou Free. 
+Os modelos e recursos disponíveis dependem da conta e do serviço. 
+O instalador, quando disponível, fica na página de [releases](https://github.com/azevedosgustavo/GHC/releases).
 
 ## Recursos existentes na versão atual
 
@@ -52,8 +51,7 @@ serviço. O instalador, quando disponível, fica na página de
 - **Idiomas:** interface disponível em português do Brasil e inglês.
 - **Sobre e ajuda:** o botão `? Sobre` mostra as versões do Windows e do GHC,
   consulta a última release no GitHub e reúne links para o manual, suporte, site
-  e repositório. O link de licença só é habilitado quando um `License.md` com
-  conteúdo estiver publicado no GitHub.
+  e repositório. 
 - **Chat multilíngue:** escreva em qualquer idioma; o modelo é orientado a responder no idioma configurado. As instruções internas são em inglês.
 - **Configurações:** modelo, idioma da interface (com aviso de reinício ao
   alterar), instruções pessoais, limite de contexto, fontes, navegador, pasta
@@ -63,7 +61,6 @@ serviço. O instalador, quando disponível, fica na página de
   runtime Python mais recente como opção experimental. Na branch v0.2.0, o
   setup e o desinstalador também usam português ou inglês; no Vista SP2 e
   Windows 7, o setup pode oferecer o download opcional do Supermium.
-- **Terminal:** cliente de linha de comando como alternativa à interface gráfica.
 - **Atualizações:** consulta manual de releases e download do instalador pelo
   tray; o instalador é executado manualmente. Após instalar uma atualização,
   o setup apresenta o changelog da release do GitHub quando disponível. Se não
