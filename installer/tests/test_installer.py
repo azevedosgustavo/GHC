@@ -399,7 +399,7 @@ class InstallerTest(unittest.TestCase):
 
         builds = os.path.join(self.tmp, "build")
         payload = os.path.join(builds, os.listdir(builds)[0], "payload.zip")
-        relative = os.path.join("skill", "python-desenvolvimento", "SKILL.md")
+        relative = os.path.join("skill", "sys-python-desenvolvimento.md")
         source = os.path.join(app, relative)
         dest = os.path.join(self.tmp, "dest")
         with zipfile.ZipFile(payload) as z:
