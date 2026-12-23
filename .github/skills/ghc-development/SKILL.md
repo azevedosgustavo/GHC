@@ -87,7 +87,7 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
   inclusive em subpastas; o prefixo `Sys` (case-insensitive, cobrindo `Sys-*` e
   `sys-*`) identifica skills de sistema. As demais skills
   locais têm aprovação e configuração próprias. Consulte
-  `app/skill/Sys-criacao-de-skills.md` antes de mudar esse comportamento.
+  `app/skill/sys-criacao-de-skills.md` antes de mudar esse comportamento.
 - Na reinstalação, o setup preserva skills que já existem, inclusive as
   fornecidas pelo pacote. Uma mudança em `app/skill/` chega a instalações
   novas, mas não atualiza automaticamente uma cópia existente; não a

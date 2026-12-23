@@ -403,9 +403,9 @@ class InstallerTest(unittest.TestCase):
         source = os.path.join(app, relative)
         dest = os.path.join(self.tmp, "dest")
         with zipfile.ZipFile(payload) as z:
-            for name in ("Sys-execucao.md", "Sys-pdf.md", "Sys-word.md", "Sys-excel.md",
-                         "Sys-criacao-de-skills.md", "Sys-arquivos.md",
-                         "sys-installed-apps/SKILL.md", "sys-installed-apps/inventory.md"):
+            for name in ("sys-execucao.md", "sys-pdf.md", "sys-word.md", "sys-excel.md",
+                         "sys-criacao-de-skills.md", "sys-arquivos.md",
+                         "sys-installed-apps/sys-installed-apps.md", "sys-installed-apps/inventory.md"):
                 self.assertIn("skill/" + name, z.namelist())
         with mock.patch.object(ins, "resource", return_value=payload):
             files = ins.extract_payload(dest)

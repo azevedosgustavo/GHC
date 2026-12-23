@@ -1105,7 +1105,7 @@ class ClientTest(unittest.TestCase):
         self.assertIn(client.files_dir, sent["messages"][0]["content"])
         self.assertIn("canvas", sent["messages"][0]["content"])
         self.assertIn("skill", sent["messages"][0]["content"])
-        self.assertIn("Sys-execucao", sent["messages"][0]["content"])
+        self.assertIn("sys-execucao", sent["messages"][0]["content"])
         self.assertNotIn("python-desenvolvimento", sent["messages"][0]["content"])
         self.assertNotIn("# Desenvolvimento Python para Windows 7", sent["messages"][0]["content"])
         self.assertNotIn("run_python_script", sent["messages"][0]["content"])
