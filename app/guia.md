@@ -106,17 +106,21 @@ do ambiente de destino.
   arquivos é necessário o modo Manual ou Piloto automático. A geração não
   exige Microsoft Office; `.doc` e `.xls` antigos não são produzidos. O openpyxl
   grava fórmulas, mas não calcula seus resultados.
-- **Skills automáticas:** a pasta `skill` dentro da instalação do GHC é criada
-  pelo instalador. Cada arquivo `.md` não vazio, em UTF-8 e com até 100 KiB,
-  diretamente nessa pasta ou em qualquer subpasta, é uma skill independente,
-  exceto arquivos de dados que começam com `<!-- GHC-SKILL-DATA -->`.
-  São descobertas a cada pedido, inclusive após alterações, sem aprovação
-  individual. Confie apenas em arquivos colocados nessa pasta: suas instruções
-  podem ser carregadas pelo modelo e, no piloto automático, influenciar comandos
-  executados sem confirmação ou isolamento. Para
-  desativar uma delas, retire o arquivo dessa pasta; o gerenciador de outras
-  skills não controla sua ativação ou seus parâmetros. A habilidade de criação
-  de skills orienta o GHC a usar essa pasta e respeita os modos de permissão.
+- **Descoberta de skills:** a pasta `skill` dentro da instalação do GHC é criada
+  pelo instalador. Na inicialização, cada arquivo `.md` não vazio, em UTF-8 e
+  com até 100 KiB, diretamente nessa pasta ou em qualquer subpasta, é cadastrado
+  em `settings.json`, exceto arquivos de dados que começam com
+  `<!-- GHC-SKILL-DATA -->`. Skills com prefixo `Sys`, sem distinção entre
+  maiúsculas e minúsculas, são ativadas automaticamente, têm seu digest
+  atualizado na inicialização e não aparecem no gerenciador. Outras skills
+  começam inativas; o aplicativo notifica uma vez sobre novas descobertas e
+  oferece abrir **Configurações > Skills** para revisão e aprovação. Skills já
+  cadastradas não geram novos avisos. Durante o chat, somente skills ativas
+  e com digest válido ficam disponíveis, sem nova descoberta da pasta.
+  Confie apenas em fontes revisadas: suas instruções podem influenciar comandos
+  executados sem confirmação ou isolamento no piloto automático.
+  A habilidade de criação de skills orienta o GHC a usar essa pasta e respeita
+  os modos de permissão.
   Arquivos de skills criados pelo usuário são preservados na reinstalação e
   desinstalação. A skill de desenvolvimento Python para Windows vem no pacote;
   arquivos de skills já existentes não são sobrescritos nem atualizados pelo

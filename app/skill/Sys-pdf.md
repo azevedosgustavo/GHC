@@ -1,5 +1,5 @@
 ---
-name: Sys-pdf
+name: sys-pdf
 description: Use para criar e validar documentos PDF com Python e ReportLab.
 ---
 

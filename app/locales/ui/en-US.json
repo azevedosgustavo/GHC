@@ -154,7 +154,9 @@
   },
   "skills": {
     "dialog_title": "Skills",
-    "description": "Skills in the installation's skill folder are always automatic; remove the file from the folder to disable it. The manager below is for other skills. Review sources; scripts are not sandboxed.",
+    "description": "Sys skills are enabled automatically and hidden from this manager. Other skills found at startup remain disabled until approved. Review sources; scripts are not sandboxed.",
+    "new_skills_notice": "{count} new skill(s) found and registered as disabled. Open Settings > Skills to review them?",
+    "new_skills_cli_notice": "{count} new skill(s) registered as disabled. Open Settings > Skills in the interface to review them.",
     "params_label": "Parameters sent to the model:",
     "status_active": "[active] ",
     "status_inactive": "[inactive] ",

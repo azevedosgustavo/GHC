@@ -1,5 +1,5 @@
 ---
-name: Sys-execucao
+name: sys-execucao
 description: Escolha ferramentas para criar ou executar arquivos, código Python, scripts, comandos CMD e PowerShell no Windows.
 ---
 

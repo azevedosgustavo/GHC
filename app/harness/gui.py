@@ -23,7 +23,7 @@ from .model_router import AUTO_MODEL, choose_model, fallback_models
 from .managed_files import remove_files, save_files
 from .resources import asset_path, installation_dir
 from .settings import load_settings, save_settings
-from .skills import MAX_CONFIG_CHARS, collect_skills, discover, inspect_skill
+from .skills import MAX_CONFIG_CHARS, collect_skills, discover, inspect_skill, is_system_skill, register_skills
 from .storage import GITHUB, Store
 from .theme import DARK, MODES, load_mode, resolve
 from .tray import Tray, signal_existing
@@ -103,6 +103,13 @@ class App(tk.Tk):
         super().__init__()
         self.preferences = load_settings()
         init_from_settings(self.preferences)
+        skill_dir = os.path.join(installation_dir(), "skill")
+        registered, new_skills = register_skills(self.preferences.get("skills", []), skill_dir)
+        if registered != self.preferences.get("skills", []):
+            updated = dict(self.preferences, skills=registered)
+            save_settings(updated)
+            self.preferences = updated
+        self.new_skills = new_skills
         self.title(t("topbar.app_title"))
         if sys.platform == "win32":
             self.iconbitmap(asset_path("ghc.ico"))
@@ -172,6 +179,8 @@ class App(tk.Tk):
             self.after(0, lambda: messagebox.showwarning("GHC", self.tray.icon_error))
         self.protocol("WM_DELETE_WINDOW", self._on_close_window)
         self.after(200, self._ensure_login)
+        if self.new_skills:
+            self.after(300, self._notify_new_skills)
         if minimized and self.tray_ok:
             self.withdraw()
 
@@ -924,8 +933,17 @@ class App(tk.Tk):
     def _show_skills(self):
         self._show_settings("skills")
 
+    def _notify_new_skills(self):
+        if messagebox.askyesno(t("skills.dialog_title"),
+                               t("skills.new_skills_notice", count=len(self.new_skills)),
+                               parent=self):
+            self.deiconify()
+            self.lift()
+            self._show_skills()
+
     def _build_skills_page(self, parent, window):
-        entries = [dict(item) for item in self.preferences.get("skills", [])]
+        entries = [dict(item) for item in self.preferences.get("skills", [])
+                   if not is_system_skill(item["path"])]
         tk.Label(parent, text=t("skills.description"),
                  bg=C["bg"], fg=C["dim"], font=UI_FONT, justify="left", wraplength=480).pack(fill="x", pady=8)
         listing = tk.Listbox(parent, height=5, bg=C["panel"], fg=C["fg"],
@@ -1071,7 +1089,8 @@ class App(tk.Tk):
             if any(len(entry.get("config", "")) > MAX_CONFIG_CHARS for entry in entries):
                 messagebox.showerror(t("skills.dialog_title"), t("skills.params_too_long"), parent=window)
                 return None
-            return entries
+            return [item for item in self.preferences.get("skills", [])
+                    if is_system_skill(item["path"])] + entries
 
         listing.bind("<<ListboxSelect>>", show)
         controls = tk.Frame(parent, bg=C["bg"])

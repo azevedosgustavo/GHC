@@ -1,5 +1,5 @@
 ---
-name: Sys-criacao-de-skills
+name: sys-criacao-de-skills
 description: Use quando o usuário solicitar a criação de uma nova skill para o GHC.
 ---
 

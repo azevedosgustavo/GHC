@@ -154,7 +154,9 @@
   },
   "skills": {
     "dialog_title": "Skills",
-    "description": "Skills na pasta skill da instalação são sempre automáticas; retire o arquivo da pasta para desativar. O gerenciador abaixo é para outras skills. Revise as fontes; scripts não são isolados.",
+    "description": "Skills Sys são ativadas automaticamente e ocultas deste gerenciador. Outras skills encontradas na inicialização ficam inativas até sua aprovação. Revise as fontes; scripts não são isolados.",
+    "new_skills_notice": "{count} nova(s) skill(s) encontrada(s), cadastrada(s) como inativa(s). Deseja abrir Configurações > Skills para revisá-las?",
+    "new_skills_cli_notice": "{count} nova(s) skill(s) cadastrada(s) como inativa(s). Abra Configurações > Skills na interface para revisá-las.",
     "params_label": "Parâmetros enviados ao modelo:",
     "status_active": "[ativa] ",
     "status_inactive": "[inativa] ",

@@ -124,19 +124,43 @@ def _metadata(skill):
     return name.strip(), description
 
 
+def is_system_skill(path):
+    name = os.path.basename(path)
+    if name.lower() == "skill.md":
+        name = os.path.basename(os.path.dirname(path))
+    return name.lower().startswith("sys")
+
+
+def register_skills(entries, directory):
+    updated = [dict(entry) for entry in entries]
+    known = {os.path.normcase(os.path.abspath(entry["path"])): entry for entry in updated}
+    new_skills = []
+    for path in _automatic_paths(directory):
+        skill = _inspect_markdown(path)
+        key = os.path.normcase(skill["path"])
+        system = is_system_skill(path)
+        if key not in known:
+            entry = {"path": skill["path"], "digest": skill["digest"],
+                     "enabled": system, "config": ""}
+            updated.append(entry)
+            known[key] = entry
+            if not system:
+                new_skills.append(skill["path"])
+        elif system:
+            known[key].update(digest=skill["digest"], enabled=True)
+    return updated, new_skills
+
+
 def collect_skills(entries, automatic_dir):
     catalog = {}
-    automatic_paths = _automatic_paths(automatic_dir)
-    candidates = [(path, None) for path in automatic_paths]
+    candidates = []
     for entry in entries:
         if not entry.get("enabled"):
-            continue
-        if is_automatic_skill(entry["path"], automatic_dir):
             continue
         candidates.append((entry["path"], entry))
     for path, entry in candidates:
         try:
-            skill = _inspect_markdown(path) if entry is None else inspect_skill(path)
+            skill = _inspect_markdown(path)
         except (OSError, ValueError) as e:
             raise ValueError("Falha ao carregar skill %s: %s" % (path, e)) from e
         if entry is not None and skill["digest"] != entry["digest"]:

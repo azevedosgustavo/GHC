@@ -1,5 +1,5 @@
 ---
-name: Sys-word
+name: sys-word
 description: Use para criar e validar documentos Word em formato DOCX com Python.
 ---
 

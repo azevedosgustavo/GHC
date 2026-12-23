@@ -1,5 +1,5 @@
 ---
-name: Sys-excel
+name: sys-excel
 description: Use para criar e validar planilhas Excel em formato XLSX com Python.
 ---
 

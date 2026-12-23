@@ -1,5 +1,5 @@
 ---
-name: python-desenvolvimento
+name: sys-python-desenvolvimento
 description: Desenvolvimento, empacotamento e instalação de aplicações Python para Windows, inclusive Windows 7 de 32 bits.
 ---
 

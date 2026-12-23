@@ -7,8 +7,8 @@ from .auth import CopilotSession, device_login, load_github_token
 from .client import ChatClient
 from .model_router import AUTO_MODEL, DEFAULT_MODEL
 from .resources import installation_dir
-from .settings import load_settings
-from .skills import collect_skills
+from .settings import load_settings, save_settings
+from .skills import collect_skills, register_skills
 
 from .sysTranslations import prompt
 from .uiTranslations import init_from_settings, t
@@ -61,6 +61,13 @@ def main(argv=None):
     settings = load_settings()
     init_from_settings(settings)
     client.files_dir = settings["files_dir"]
+    automatic_dir = os.path.join(installation_dir(), "skill")
+    registered, new_skills = register_skills(settings.get("skills", []), automatic_dir)
+    if registered != settings.get("skills", []):
+        settings = dict(settings, skills=registered)
+        save_settings(settings)
+    if new_skills:
+        print(t("skills.new_skills_cli_notice", count=len(new_skills)))
 
     def fresh():
         return [{"role": "system", "content": prompt("system")}]
@@ -91,8 +98,7 @@ def main(argv=None):
         start = len(messages)
         messages.append({"role": "user", "content": line})
         try:
-            automatic_dir = os.path.join(installation_dir(), "skill")
-            client.skill_catalog = collect_skills(load_settings().get("skills", []), automatic_dir)
+            client.skill_catalog = collect_skills(settings.get("skills", []), automatic_dir)
             if not run_turn(client, messages, a.root, mode=a.mode):
                 del messages[start:]
         except Exception as e:  # keep the REPL alive on network/API errors

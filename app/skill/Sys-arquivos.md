@@ -1,5 +1,5 @@
 ---
-name: Sys-arquivos
+name: sys-arquivos
 description: Use ao criar, salvar ou entregar arquivos e downloads solicitados pelo usuário.
 ---
 
