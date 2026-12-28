@@ -20,6 +20,19 @@ from harness.model_router import AUTO_MODEL, choose_model, fallback_models
 from harness import theme
 from harness.storage import GITHUB, Store
 
+_PREVIOUS_LANGUAGE = None
+
+
+def setUpModule():
+    global _PREVIOUS_LANGUAGE
+    _PREVIOUS_LANGUAGE = uiTranslations.active_language()
+    uiTranslations.select("pt-BR")
+
+
+def tearDownModule():
+    if _PREVIOUS_LANGUAGE:
+        uiTranslations.select(_PREVIOUS_LANGUAGE)
+
 
 class RuntimeTest(unittest.TestCase):
     def test_application_self_check(self):
@@ -999,8 +1012,8 @@ class ClientTest(unittest.TestCase):
             self.assertNotIn(body_b, second_context)
             self.assertTrue(any(t["function"]["name"] == "load_skill" for t in before["tools"]))
             self.assertNotIn(body_a, json.dumps(messages, ensure_ascii=False))
-            self.assertIn("Skill carregada no turno anterior", messages[2]["content"])
-            self.assertIn("não disponível", skills.load_skill(client.skill_catalog, '{"id":"desconhecido"}'))
+            self.assertIn("Skill loaded in a previous turn", messages[2]["content"])
+            self.assertIn("not available", skills.load_skill(client.skill_catalog, '{"id":"desconhecido"}'))
 
     def test_skill_activation_and_mutating_command_in_same_batch_do_not_execute(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1022,7 +1035,7 @@ class ClientTest(unittest.TestCase):
             with mock.patch.object(tools, "_run_command") as execute:
                 self.assertTrue(run_agent(client, messages, d, mode="auto"))
             execute.assert_not_called()
-            self.assertIn("aguarde o carregamento", messages[3]["content"])
+            self.assertIn("wait for the skill to load", messages[3]["content"])
 
     def test_loaded_skill_does_not_authorize_command_in_chat_mode(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1045,7 +1058,7 @@ class ClientTest(unittest.TestCase):
             with mock.patch.object(tools, "_run_command") as execute:
                 self.assertTrue(run_agent(client, messages, d, mode="chat"))
             execute.assert_not_called()
-            self.assertIn("bloqueada", messages[4]["content"])
+            self.assertIn("blocked", messages[4]["content"])
 
     def test_skills_are_registered_once_and_not_rediscovered_during_chat(self):
         session = mock.Mock(api_base="https://example.test")
@@ -1286,7 +1299,7 @@ class ToolsTest(unittest.TestCase):
 
     def test_escape_blocked(self):
         r = tools.execute(self.d, "read_file", json.dumps({"path": "../x"}))
-        self.assertIn("fora do workspace", r)
+        self.assertIn("outside workspace", r)
 
     def test_list(self):
         self.assertEqual(tools.execute(self.d, "list_dir", "{}"), "a.txt")
@@ -1295,30 +1308,30 @@ class ToolsTest(unittest.TestCase):
     def test_python_code_and_script_use_real_interpreter(self):
         result = tools.execute(self.d, "run_python", json.dumps({"code": "print('ação')"}),
                                allow_mutating=True)
-        self.assertIn("Codigo de saida: 0", result)
+        self.assertIn("Exit code: 0", result)
         self.assertIn("ação", result)
         long_code = "# " + ("x" * 40000) + "\nprint('código longo')"
         result = tools.execute(self.d, "run_python", json.dumps({"code": long_code}), allow_mutating=True)
         self.assertIn("código longo", result)
         result = tools.execute(self.d, "run_python", json.dumps({"code": "raise ValueError('falha')"}),
                                allow_mutating=True)
-        self.assertIn("Codigo de saida: 1", result)
+        self.assertIn("Exit code: 1", result)
         self.assertIn("ValueError: falha", result)
         path = os.path.join(self.d, "teste.py")
         with open(path, "w", encoding="utf-8") as f:
             f.write("import sys\nprint(sys.argv[1])\n")
         result = tools.execute(self.d, "run_python_script",
                                json.dumps({"path": path, "args": ["com espaço"]}), allow_mutating=True)
-        self.assertIn("Codigo de saida: 0", result)
+        self.assertIn("Exit code: 0", result)
         self.assertIn("com espaço", result)
-        self.assertIn("lista de textos", tools.execute(
+        self.assertIn("list of strings", tools.execute(
             self.d, "run_python_script", json.dumps({"path": path, "args": "invalid"}), allow_mutating=True))
 
     def test_frozen_python_requires_bundled_runtime(self):
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(tools.sys, "frozen", True, create=True), \
                 mock.patch.object(tools.sys, "executable", os.path.join(d, "GHC.exe")):
-            with self.assertRaisesRegex(tools.ToolError, "não encontrado"):
+            with self.assertRaisesRegex(tools.ToolError, "not found"):
                 tools.python_executable()
 
     @unittest.skipUnless(sys.platform == "win32", "Windows OEM encoding")
@@ -1448,7 +1461,7 @@ class AttachmentsTest(unittest.TestCase):
             path = os.path.join(d, "data.bin")
             with open(path, "wb") as f:
                 f.write(b"\x00\x01")
-            with self.assertRaisesRegex(ValueError, "binario"):
+            with self.assertRaisesRegex(ValueError, "binário"):
                 make_content("", [path])
             with open(path, "wb") as f:
                 f.write(b"x" * (2 * 1024 * 1024 + 1))
@@ -1569,7 +1582,7 @@ class CanvasAndSkillsTest(unittest.TestCase):
                 f.write(" alterado")
             with self.assertRaisesRegex(ValueError, "alterada"):
                 skills.collect_skills([entry], automatic)
-            self.assertIn("mudou", skills.load_skill(catalog, json.dumps({"id": identifier})))
+            self.assertIn("changed", skills.load_skill(catalog, json.dumps({"id": identifier})))
             with self.assertRaisesRegex(ValueError, "alterada"):
                 skills.collect_skills([entry], d)
             entry["enabled"] = False
@@ -1583,7 +1596,7 @@ class CanvasAndSkillsTest(unittest.TestCase):
             info = skills.inspect_skill(path)
             enabled = {"path": path, "digest": info["digest"], "enabled": True}
             disabled = dict(enabled, enabled=False)
-            preferences = [{"files_dir": d, "skills": [enabled]}]
+            preferences = [{"files_dir": d, "skills": [enabled], "language": "pt-BR"}]
             client = mock.Mock()
             used = []
             loaded = []
@@ -1599,6 +1612,8 @@ class CanvasAndSkillsTest(unittest.TestCase):
                 return True
 
             output = io.StringIO()
+            prev = uiTranslations.active_language()
+            self.addCleanup(uiTranslations.select, prev)
             with mock.patch.object(cli, "load_github_token", return_value="token"), \
                     mock.patch.object(cli, "CopilotSession"), \
                     mock.patch.object(cli, "ChatClient", return_value=client), \
@@ -1624,7 +1639,7 @@ class CanvasAndSkillsTest(unittest.TestCase):
         with mock.patch.object(tools, "_run_command") as run:
             run_agent(client, messages, ".", mode="chat")
         run.assert_not_called()
-        self.assertIn("bloqueada", messages[1]["content"])
+        self.assertIn("blocked", messages[1]["content"])
 
 
 class UpdateTest(unittest.TestCase):
@@ -1807,7 +1822,7 @@ class AgentPermissionsTest(unittest.TestCase):
         with mock.patch.object(tools, "_run_command") as command:
             self.assertTrue(run_agent(client, messages, ".", mode="chat"))
             command.assert_not_called()
-        self.assertIn("bloqueada", messages[1]["content"])
+        self.assertIn("blocked", messages[1]["content"])
         self.assertIn("ferramentas nem a permissão necessárias", messages[2]["content"])
         self.assertIn("Mude para Manual ou Piloto automático", messages[2]["content"])
         self.assertEqual(client.complete.call_count, 1)
@@ -1829,6 +1844,8 @@ class AgentPermissionsTest(unittest.TestCase):
         self.assertNotIn("Somente bate-papo", messages[0]["content"])
 
     def test_chat_out_of_workspace_read_returns_brief_mode_response_without_tool_trace(self):
+        prev = uiTranslations.active_language()
+        self.addCleanup(uiTranslations.select, prev)
         uiTranslations.select("en-US")
         client = mock.Mock()
         client.complete.return_value = {"role": "assistant", "content": None, "tool_calls": [
@@ -1882,7 +1899,7 @@ class AgentPermissionsTest(unittest.TestCase):
     def test_invalid_mode_and_direct_execution_are_blocked(self):
         with self.assertRaises(ValueError):
             run_agent(self.client(), [], ".", mode="other")
-        self.assertIn("bloqueada", tools.execute(".", "run_cmd", '{"command":"echo hi"}'))
+        self.assertIn("blocked", tools.execute(".", "run_cmd", '{"command":"echo hi"}'))
         with mock.patch.object(tools, "_run_command") as run:
             self.assertTrue(run_agent(self.client(), [], ".", mode="manual"))
             run.assert_not_called()
@@ -1908,7 +1925,7 @@ class AgentPermissionsTest(unittest.TestCase):
                     if mode == "chat":
                         advertised = [s["function"]["name"] for s in client.complete.call_args_list[0].args[1]]
                         self.assertNotIn(name, advertised)
-                        self.assertIn("bloqueada", messages[1]["content"])
+                        self.assertIn("blocked", messages[1]["content"])
 
     @unittest.skipUnless(sys.platform == "win32", "execução Windows")
     def test_python_can_create_requested_file_outside_workspace_with_approval(self):
@@ -1929,7 +1946,7 @@ class AgentPermissionsTest(unittest.TestCase):
                                           confirm=lambda *_: approved))
                 self.assertEqual(os.path.exists(path), approved)
                 if approved:
-                    self.assertIn("Codigo de saida: 0", messages[1]["content"])
+                    self.assertIn("Exit code: 0", messages[1]["content"])
                     with open(path, encoding="utf-8") as file:
                         self.assertEqual(file.read(), "print(42)\n")
 

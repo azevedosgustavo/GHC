@@ -5,6 +5,7 @@ import sqlite3
 import time
 
 from .auth import CONFIG_DIR
+from .uiTranslations import t
 
 DB_FILE = os.path.join(CONFIG_DIR, "ghc.sqlite3")
 LEGACY_FILE = os.path.join(CONFIG_DIR, "chats.json")
@@ -48,13 +49,13 @@ class Store:
             with open(path, encoding="utf-8") as f:
                 chats = json.load(f)
             if not isinstance(chats, list):
-                raise ValueError("Histórico antigo inválido; o arquivo original foi preservado.")
+                raise ValueError(t("storage.error_legacy_history_invalid"))
             if any(not isinstance(chat, dict) or not isinstance(chat.get("id"), str) or
                    not isinstance(chat.get("title"), str) or not isinstance(chat.get("messages"), list)
                    for chat in chats):
-                raise ValueError("Conversa antiga inválida; o arquivo original foi preservado.")
+                raise ValueError(t("storage.error_legacy_chat_invalid"))
             if len({chat["id"] for chat in chats}) != len(chats):
-                raise ValueError("Conversas antigas têm identificadores repetidos; arquivo preservado.")
+                raise ValueError(t("storage.error_legacy_duplicate_ids"))
         with self.db:
             for chat in chats:
                 self._write_chat(chat)
@@ -70,7 +71,7 @@ class Store:
 
     def save_chat(self, chat):
         if chat.get("temporary"):
-            raise ValueError("Conversas temporárias não podem ser salvas no banco.")
+            raise ValueError(t("storage.error_temp_chat_save"))
         with self.db:
             self._write_chat(chat)
 
@@ -87,7 +88,7 @@ class Store:
 
     def replace_models(self, provider, models):
         if not models:
-            raise ValueError("O serviço não retornou modelos de chat.")
+            raise ValueError(t("storage.error_no_models"))
         with self.db:
             self.db.execute("DELETE FROM models WHERE provider = ?", (provider,))
             self.db.executemany("INSERT INTO models (provider, id, name, metadata) VALUES (?, ?, ?, ?)",
@@ -100,7 +101,7 @@ class Store:
 
     def save_github_token_blob(self, blob):
         if not isinstance(blob, bytes) or not blob:
-            raise ValueError("Blob do token GitHub inválido.")
+            raise ValueError(t("storage.error_invalid_token_blob"))
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO credentials (name, blob) VALUES ('github_token', ?)",
                             (sqlite3.Binary(blob),))

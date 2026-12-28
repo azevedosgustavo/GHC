@@ -27,7 +27,7 @@ def run_agent(client, messages, root, on_text=None, on_tool=None, should_stop=la
     Returns False if the step limit was hit or the run was cancelled.
     """
     if mode not in ("chat", "manual", "auto"):
-        raise ValueError("Modo de permissao invalido: %s" % mode)
+        raise ValueError(t("permissions.invalid_mode", mode=mode))
     catalog = getattr(client, "skill_catalog", None)
     if not isinstance(catalog, dict):
         catalog = {}
@@ -60,7 +60,7 @@ def run_agent(client, messages, root, on_text=None, on_tool=None, should_stop=la
             if mode == "chat" and any(tools.is_mutating(c["function"]["name"]) for c in calls):
                 for c in calls:
                     messages.append({"role": "tool", "tool_call_id": c["id"],
-                                     "content": "Erro: ferramenta bloqueada pelo modo de permissao."})
+                                     "content": prompt("tool_blocked")})
                 messages.append({"role": "assistant", "content": refusal})
                 if on_text:
                     on_text(refusal)
@@ -72,7 +72,7 @@ def run_agent(client, messages, root, on_text=None, on_tool=None, should_stop=la
                     return False
                 if external_read_blocked:
                     messages.append({"role": "tool", "tool_call_id": c["id"],
-                                     "content": "Erro: chamadas interrompidas pelo modo Somente bate-papo."})
+                                     "content": prompt("tool_aborted_chat")})
                     continue
                 fn = c["function"]
                 name = fn["name"]
@@ -82,7 +82,7 @@ def run_agent(client, messages, root, on_text=None, on_tool=None, should_stop=la
                 if name == "load_skill":
                     result = load_skill(catalog, fn["arguments"])
                 elif loading and tools.is_mutating(name):
-                    result = "Erro: aguarde o carregamento da skill antes de executar comandos."
+                    result = prompt("tool_wait_skill")
                 else:
                     allowed = mode == "auto"
                     if mode == "manual" and tools.is_mutating(name):
@@ -94,12 +94,12 @@ def run_agent(client, messages, root, on_text=None, on_tool=None, should_stop=la
                                                raise_outside=defer_tool_notice)
                     except tools.OutsideWorkspace:
                         external_read_blocked = True
-                        result = "Workspace access denied."
+                        result = prompt("tool_workspace_denied")
                 if defer_tool_notice and not external_read_blocked and on_tool:
                     on_tool(name, fn["arguments"])
                 response = {"role": "tool", "tool_call_id": c["id"], "content": result}
                 messages.append(response)
-                if name == "load_skill" and not result.startswith("Erro ao carregar skill:"):
+                if name == "load_skill" and not result.startswith(prompt("skill_load_error_prefix")):
                     loaded_results.append(response)
             if external_read_blocked:
                 messages.append({"role": "assistant", "content": refusal})
@@ -109,4 +109,4 @@ def run_agent(client, messages, root, on_text=None, on_tool=None, should_stop=la
         return False
     finally:
         for response in loaded_results:
-            response["content"] = "Skill carregada no turno anterior; consulte o catálogo para carregá-la novamente."
+            response["content"] = prompt("skill_previous_turn")

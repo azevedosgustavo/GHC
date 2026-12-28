@@ -5,6 +5,8 @@ import subprocess
 import sys
 import tempfile
 
+from .sysTranslations import prompt
+
 MAX_BYTES = 200 * 1024
 COMMAND_TIMEOUT = 120
 _REGISTRY = {}
@@ -31,7 +33,7 @@ def resolve(root, path):
     full = os.path.normcase(os.path.realpath(os.path.join(root, path)))
     r = os.path.normcase(os.path.realpath(root))
     if full != r and not full.startswith(r + os.sep):
-        raise OutsideWorkspace("Caminho fora do workspace: %s" % path)
+        raise OutsideWorkspace(prompt("tool_outside_workspace", path=path))
     return os.path.realpath(os.path.join(root, path))
 
 
@@ -44,7 +46,7 @@ def resolve(root, path):
 def read_file(root, path, start_line=1, end_line=None):
     full = resolve(root, path)
     if not os.path.isfile(full):
-        raise ToolError("Arquivo nao encontrado: %s" % path)
+        raise ToolError(prompt("tool_file_not_found", path=path))
     with open(full, "rb") as f:
         data = f.read(MAX_BYTES + 1)
     truncated = len(data) > MAX_BYTES
@@ -52,7 +54,7 @@ def read_file(root, path, start_line=1, end_line=None):
     start = max(1, int(start_line or 1))
     end = int(end_line) if end_line else len(lines)
     out = "\n".join("%d: %s" % (i, l) for i, l in enumerate(lines[start - 1:end], start))
-    return out + ("\n[truncado em %d bytes]" % MAX_BYTES if truncated else "")
+    return out + (prompt("tool_truncated_bytes", bytes=MAX_BYTES) if truncated else "")
 
 
 @tool("list_dir", "List workspace entries only. Directories end in /.",
@@ -60,7 +62,7 @@ def read_file(root, path, start_line=1, end_line=None):
 def list_dir(root, path="."):
     full = resolve(root, path or ".")
     if not os.path.isdir(full):
-        raise ToolError("Diretorio nao encontrado: %s" % path)
+        raise ToolError(prompt("tool_dir_not_found", path=path))
     return "\n".join(n + ("/" if os.path.isdir(os.path.join(full, n)) else "")
                      for n in sorted(os.listdir(full)))
 
@@ -76,14 +78,14 @@ def python_executable():
     if getattr(sys, "frozen", False):
         executable = os.path.join(os.path.dirname(sys.executable), "python-runtime", "python.exe")
         if not os.path.isfile(executable):
-            raise ToolError("Python do GHC não encontrado: %s" % executable)
+            raise ToolError(prompt("tool_python_not_found", path=executable))
         return executable
     return sys.executable
 
 
 def _run_process(root, argv, input_data=None, env=None):
     if sys.platform != "win32":
-        raise ToolError("A execucao de comandos esta disponivel somente no Windows.")
+        raise ToolError(prompt("tool_windows_only"))
     with tempfile.TemporaryFile() as output:
         try:
             options = {"input": input_data} if input_data is not None else {"stdin": subprocess.DEVNULL}
@@ -91,18 +93,18 @@ def _run_process(root, argv, input_data=None, env=None):
                                     stderr=subprocess.STDOUT, timeout=COMMAND_TIMEOUT,
                                     creationflags=0x08000000, **options)
         except subprocess.TimeoutExpired:
-            raise ToolError("Comando excedeu o limite de %d segundos." % COMMAND_TIMEOUT)
+            raise ToolError(prompt("tool_timeout", seconds=COMMAND_TIMEOUT))
         output.seek(0)
         data = output.read(MAX_BYTES + 1)
     text = _decode_output(data[:MAX_BYTES])
     if len(data) > MAX_BYTES:
-        text += "\n[saida truncada em %d bytes]" % MAX_BYTES
-    return "Codigo de saida: %d\n%s" % (result.returncode, text)
+        text += prompt("tool_output_truncated", bytes=MAX_BYTES)
+    return prompt("tool_exit_code", code=result.returncode, text=text)
 
 
 def _run_command(root, executable, arguments, command):
     if not isinstance(command, str) or not command.strip():
-        raise ToolError("Informe um comando nao vazio.")
+        raise ToolError(prompt("tool_empty_command"))
     return _run_process(root, [executable] + arguments + [command])
 
 
@@ -123,7 +125,7 @@ def _python_env():
       mutating=True)
 def run_python(root, code):
     if not isinstance(code, str) or not code.strip():
-        raise ToolError("Informe codigo Python nao vazio.")
+        raise ToolError(prompt("tool_empty_python"))
     return _run_process(root, [python_executable(), "-u", "-"], code.encode("utf-8"), _python_env())
 
 
@@ -133,14 +135,14 @@ def run_python(root, code):
        "required": ["path"]}, mutating=True)
 def run_python_script(root, path, args=None):
     if not isinstance(path, str) or not path.strip():
-        raise ToolError("Informe o caminho do script Python.")
+        raise ToolError(prompt("tool_empty_script_path"))
     if args is None:
         args = []
     if not isinstance(args, list) or not all(isinstance(item, str) for item in args):
-        raise ToolError("Argumentos do script devem ser uma lista de textos.")
+        raise ToolError(prompt("tool_invalid_script_args"))
     full = os.path.abspath(os.path.join(root, path))
     if not os.path.isfile(full):
-        raise ToolError("Script nao encontrado: %s" % full)
+        raise ToolError(prompt("tool_script_not_found", path=full))
     return _run_process(root, [python_executable(), "-u", full] + args, env=_python_env())
 
 
@@ -171,17 +173,17 @@ def is_mutating(name):
 def execute(root, name, arguments, allow_mutating=False, raise_outside=False):
     """Return text, optionally signaling a workspace denial to the chat loop."""
     if name not in _REGISTRY:
-        return "Erro: ferramenta desconhecida %s" % name
+        return prompt("tool_unknown", name=name)
     if is_mutating(name) and not allow_mutating:
-        return "Erro: ferramenta bloqueada pelo modo de permissao."
+        return prompt("tool_blocked")
     try:
         args = json.loads(arguments) if arguments else {}
         if not isinstance(args, dict):
-            raise ToolError("Os argumentos devem ser um objeto JSON.")
-        return _REGISTRY[name]["fn"](root, **args) or "(vazio)"
+            raise ToolError(prompt("tool_invalid_args"))
+        return _REGISTRY[name]["fn"](root, **args) or prompt("tool_empty_output")
     except OutsideWorkspace as e:
         if raise_outside:
             raise
-        return "Erro: %s" % e
+        return prompt("tool_error", error=e)
     except (ToolError, TypeError, ValueError, OSError) as e:
-        return "Erro: %s" % e
+        return prompt("tool_error", error=e)

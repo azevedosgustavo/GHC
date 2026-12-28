@@ -72,7 +72,7 @@ def windows_version():
             build = str(value("CurrentBuildNumber")).strip()
             display = str(value("DisplayVersion")).strip()
         if not product or not build:
-            raise ValueError("Informações do Windows incompletas.")
+            raise ValueError(t("about.windows_version_incomplete"))
         if product.startswith("Windows 10") and int(build) >= 22000:
             product = product.replace("Windows 10", "Windows 11", 1)
         parts = [product]

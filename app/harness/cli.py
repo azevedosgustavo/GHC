@@ -27,19 +27,20 @@ def run_turn(client, messages, root, out=sys.stdout, mode="chat"):
 
     ok = run_agent(client, messages, root, on_text=emit, mode=mode, confirm=confirm,
                    on_tool=lambda n, a: out.write("\n[tool] %s %s\n" % (n, a)))
-    out.write("\n" if ok else "\n[limite de passos atingido]\n")
+    out.write("\n" if ok else t("cli.step_limit"))
     return ok
 
 
 def main(argv=None):
+    init_from_settings()
     p = argparse.ArgumentParser(prog="harness")
     p.add_argument("--model", default=None)
-    p.add_argument("--root", default=os.getcwd(), help="workspace acessivel as ferramentas")
-    p.add_argument("--login", action="store_true", help="autenticar via device flow e sair")
-    p.add_argument("--cli", action="store_true", help="usar o chat no terminal em vez da GUI")
-    p.add_argument("--minimized", action="store_true", help="iniciar oculto na bandeja")
+    p.add_argument("--root", default=os.getcwd(), help=t("cli.help_root"))
+    p.add_argument("--login", action="store_true", help=t("cli.help_login"))
+    p.add_argument("--cli", action="store_true", help=t("cli.help_cli"))
+    p.add_argument("--minimized", action="store_true", help=t("cli.help_minimized"))
     p.add_argument("--mode", choices=("chat", "manual", "auto"), default="chat",
-                   help="permissoes de comandos no CLI; auto executa sem confirmacao")
+                   help=t("cli.help_mode"))
     a = p.parse_args(argv)
 
     if not a.cli and not a.login:
@@ -49,11 +50,11 @@ def main(argv=None):
 
     if a.login:
         device_login()
-        print("Login salvo.")
+        print(t("cli.login_saved"))
         return 0
     token = load_github_token()
     if not token:
-        print("Sem credenciais; iniciando login.")
+        print(t("cli.no_credentials"))
         token = device_login()
 
     a.model = a.model or DEFAULT_MODEL
@@ -73,9 +74,9 @@ def main(argv=None):
         return [{"role": "system", "content": prompt("system")}]
 
     messages = fresh()
-    print("Harness (%s) | workspace: %s | /help para comandos" % (a.model, a.root))
+    print(t("cli.banner", model=a.model, root=a.root))
     if a.mode == "auto":
-        print("AVISO: piloto automatico pode executar comandos sem confirmacao.")
+        print(t("cli.auto_warning"))
     while True:
         try:
             line = input("> ").strip()
@@ -93,7 +94,7 @@ def main(argv=None):
             client.model = line.split(None, 1)[1]
             continue
         if line == "/help":
-            print("/clear  /model <nome>  /exit")
+            print(t("cli.help_commands"))
             continue
         start = len(messages)
         messages.append({"role": "user", "content": line})
@@ -103,4 +104,4 @@ def main(argv=None):
                 del messages[start:]
         except Exception as e:  # keep the REPL alive on network/API errors
             del messages[start:]
-            print("\n[erro] %s" % e)
+            print(t("errors.error_tag", error=e), end="")

@@ -8,7 +8,7 @@ from .auth import EDITOR_HEADERS
 from .resources import installation_dir
 from .skills import catalog_context
 from .sysTranslations import current_system, prompt
-from .uiTranslations import active_language
+from .uiTranslations import active_language, t
 
 
 def limit_context(messages, max_chars):
@@ -22,14 +22,14 @@ def limit_context(messages, max_chars):
         if msg.get("role") == "user":
             groups.append([])
         if not groups:
-            raise ValueError("Histórico inválido: mensagens anteriores ao primeiro usuário.")
+            raise ValueError(t("client.error_invalid_history"))
         groups[-1].append(msg)
     if not groups:
-        raise ValueError("Não há mensagem de usuário para enviar.")
+        raise ValueError(t("client.error_no_user_message"))
     selected = list(systems)
     newest = groups[-1]
     if len(json.dumps(selected + newest, ensure_ascii=False)) > max_chars:
-        raise ValueError("A conversa atual excede o limite de contexto; aumente-o nas configurações.")
+        raise ValueError(t("client.error_context_limit"))
     chosen = [newest]
     for group in reversed(groups[:-1]):
         trial = [group] + chosen
@@ -60,22 +60,22 @@ class ChatClient:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            raise RuntimeError("Não foi possível consultar modelos (%s)." % e.code)
+            raise RuntimeError(t("client.error_list_models", code=e.code))
         if not isinstance(data, dict) or not isinstance(data.get("data"), list):
-            raise ValueError("Resposta inválida ao consultar modelos.")
+            raise ValueError(t("client.error_invalid_models_response"))
         models = []
         seen = set()
         for item in data["data"]:
             if not isinstance(item, dict):
-                raise ValueError("Catálogo de modelos contém um item inválido.")
+                raise ValueError(t("client.error_invalid_model_item"))
             model_id = item.get("id")
             capabilities = item.get("capabilities") or {}
             if not isinstance(capabilities, dict):
-                raise ValueError("Capacidades de modelo inválidas.")
+                raise ValueError(t("client.error_invalid_model_capabilities"))
             if capabilities.get("type") not in (None, "chat"):
                 continue
             if not isinstance(model_id, str) or not model_id:
-                raise ValueError("Catálogo contém um modelo sem identificador.")
+                raise ValueError(t("client.error_model_missing_id"))
             policy = item.get("policy")
             endpoints = item.get("supported_endpoints")
             supports = capabilities.get("supports")
@@ -98,7 +98,7 @@ class ChatClient:
             model["supported_endpoints"] = endpoints
             models.append(model)
         if not models:
-            raise ValueError("A conta não retornou modelos compatíveis com a API de chat do GHC.")
+            raise ValueError(t("client.error_no_compatible_models"))
         return models
 
     def complete(self, messages, tools=None, on_text=None):
@@ -154,8 +154,8 @@ class ChatClient:
                     if self.on_model_change:
                         self.on_model_change(model, next_model)
                     continue
-                tried = " Modelos tentados: %s." % ", ".join(attempted) if len(attempted) > 1 else ""
-                raise RuntimeError("API %s: %s%s" % (e.code, detail[:500], tried)) from e
+                tried = t("client.error_models_tried", models=", ".join(attempted)) if len(attempted) > 1 else ""
+                raise RuntimeError(t("client.error_api", code=e.code, detail=detail[:500], tried=tried)) from e
             with resp:
                 return parse_stream(resp, on_text)
 

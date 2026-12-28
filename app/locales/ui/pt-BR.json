@@ -68,7 +68,8 @@
     "allowed_tag": "[Permitido]\n",
     "denied_tag": "[Não permitido]\n",
     "pending_error": "Já existe uma confirmação pendente.",
-    "invalid_default": "Modo padrão de permissão inválido nas configurações."
+    "invalid_default": "Modo padrão de permissão inválido nas configurações.",
+    "invalid_mode": "Modo de permissão inválido: {mode}"
   },
   "theme": {
     "system": "Sistema",
@@ -95,6 +96,7 @@
     "waiting_update": "Aguarde a atualização dos modelos da conta.",
     "select_required": "Informe um modelo preferido.",
     "unavailable_settings": "O modelo preferido não está disponível nesta conta. Atualize os modelos ou selecione Automático.",
+    "no_compatible_catalog": "Não há modelo compatível no catálogo; escolha um modelo manualmente ou atualize.",
     "dialog_title": "Modelos"
   },
   "about": {
@@ -102,6 +104,7 @@
     "heading": "Sobre o GHC Multi-AI",
     "subtitle": "General Harness Core — cliente desktop de chat, assistência e automação.",
     "windows_version": "Versão do Windows",
+    "windows_version_incomplete": "Informações do Windows incompletas.",
     "installed_version": "Versão instalada do GHC",
     "latest_version": "Última versão no GitHub",
     "checking_github": "Consultando GitHub…",
@@ -150,7 +153,8 @@
     "limits_error": "Limites: contexto 0–10.000.000; fonte do menu 8–24; conversa 8–30.",
     "invalid_files_dir": "Informe uma pasta de arquivos absoluta válida.",
     "auto_default_title": "Piloto automático",
-    "auto_default_msg": "Ao iniciar o GHC, comandos poderão ser executados sem confirmação, com seus privilégios. Usar esse modo como padrão?"
+    "auto_default_msg": "Ao iniciar o GHC, comandos poderão ser executados sem confirmação, com seus privilégios. Usar esse modo como padrão?",
+    "error_invalid_file": "Arquivo de configurações inválido."
   },
   "skills": {
     "dialog_title": "Skills",
@@ -175,7 +179,19 @@
     "add_btn": "Adicionar SKILL.md",
     "discover_btn": "Descobrir pasta",
     "toggle_btn": "Ativar / desativar",
-    "remove_btn": "Remover"
+    "remove_btn": "Remover",
+    "error_size_limit": "Arquivo de skill excede 100 KiB.",
+    "error_utf8": "Arquivo de skill deve usar UTF-8.",
+    "error_empty": "Arquivo de skill está vazio.",
+    "error_select_skill_md": "Selecione um arquivo SKILL.md.",
+    "error_frontmatter_unclosed": "Frontmatter sem delimitador final: {path}",
+    "error_frontmatter_invalid_detail": "Frontmatter inválido em {path}: {error}",
+    "error_frontmatter_invalid": "Frontmatter inválido em {path}",
+    "error_name_or_desc_invalid": "Nome ou descrição inválidos em {path}",
+    "error_name_too_long": "Nome da skill excede 128 caracteres: {path}",
+    "error_load_failed": "Falha ao carregar skill {path}: {error}",
+    "error_changed_needs_approval": "A skill foi alterada e precisa ser aprovada novamente: {path}",
+    "error_invalid_params": "Parâmetros inválidos para a skill: {path}"
   },
   "canvas": {
     "open_btn": "Abrir no painel: {title}",
@@ -190,7 +206,12 @@
     "open_page_msg": "Baixar conteúdo desta URL?\n{url}",
     "open_chat_first": "Abra uma conversa para visualizar uma página.",
     "loading_page": "Carregando página...",
-    "error_prefix": "Erro: {error}"
+    "error_prefix": "Erro: {error}",
+    "error_redirect_blocked": "Redirecionamento para endereço não permitido.",
+    "error_not_html": "A página não é HTML ou texto simples: {content_type}",
+    "error_page_too_large": "Página excede 2 MiB.",
+    "error_unknown_charset": "Codificação de página desconhecida: {charset}",
+    "view_truncated": "\n[Visualização truncada]"
   },
   "attachments": {
     "dialog_title": "Anexos",
@@ -203,7 +224,29 @@
     "paste_error_title": "Colar imagem",
     "save_error": "Não foi possível guardar os anexos: {error}",
     "default_chat_title": "Anexos",
-    "cleanup_warning": "Não foi possível remover cópias de anexos:\n{errors}"
+    "cleanup_warning": "Não foi possível remover cópias de anexos:\n{errors}",
+    "error_pasted_size": "Imagem colada excede 2 MiB.",
+    "error_file_size": "Arquivo excede 2 MiB: {name}",
+    "error_doc_uncompressed_size": "Documento descompactado excede 20 MiB.",
+    "error_doc_encrypted": "Documento protegido por senha não é suportado.",
+    "error_pdf_encrypted": "PDF protegido por senha não é suportado.",
+    "error_pdf_pages": "PDF excede o limite de 100 páginas.",
+    "error_text_limit": "Texto extraído excede 500.000 caracteres.",
+    "error_pdf_no_text": "PDF sem texto extraível; documentos digitalizados precisam de OCR.",
+    "error_sheet_cells": "Planilha excede o limite de 20.000 células.",
+    "error_doc_no_text": "Documento não contém texto extraível.",
+    "error_doc_read": "Não foi possível ler o documento: {error}",
+    "error_pasted_invalid": "Imagem colada inválida.",
+    "error_pdf_size": "PDF excede 20 MiB: {name}",
+    "error_non_pdf_total": "Os anexos que não são PDF juntos excedem 4 MiB.",
+    "error_total_size": "Os anexos juntos excedem 20 MiB.",
+    "error_unsupported_format": "Formato não suportado: {name}. Use texto UTF-8, imagem, PDF, DOCX ou XLSX.",
+    "error_binary_unsupported": "Arquivo binário não suportado: {name}",
+    "error_invalid_chat_id": "Identificador de conversa inválido.",
+    "error_dir_symlink": "A pasta de anexos não pode conter links.",
+    "error_cleanup_partial": "{error}; falha ao limpar cópias parciais: {cleanup}",
+    "error_invalid_ref": "Referência de anexo inválida.",
+    "error_dir_contains_symlink": "Pasta de anexos contém um link: {path}"
   },
   "chats": {
     "default_title": "Nova conversa",
@@ -228,7 +271,26 @@
     "none_available": "Nenhuma versão mais recente encontrada.",
     "available_msg": "Versão {version} disponível. Baixar o instalador?\nO instalador não será executado automaticamente.",
     "download_failed": "Falha no download: {error}",
-    "download_complete": "Instalador salvo em:\n{path}\nExecute-o manualmente após verificar sua procedência."
+    "download_complete": "Instalador salvo em:\n{path}\nExecute-o manualmente após verificar sua procedência.",
+    "error_version_unrecognized": "Versão não reconhecida: {value}",
+    "error_release_not_found": "Nenhuma release pública encontrada ou repositório inacessível (HTTP 404).",
+    "error_release_size": "Resposta de releases excede o limite.",
+    "error_release_invalid": "Resposta de release inválida.",
+    "error_license_size": "Resposta da licença excede o limite.",
+    "error_license_invalid": "Resposta da licença inválida.",
+    "error_license_len_invalid": "Tamanho da licença inválido.",
+    "error_license_url_invalid": "Endereço da licença no GitHub inválido.",
+    "error_release_assets_invalid": "A release não contém uma lista de arquivos válida.",
+    "error_release_no_setup": "A release {tag} não possui GHC-Setup.exe no repositório oficial.",
+    "error_redirect_blocked": "Redirecionamento de atualização não permitido: {url}",
+    "error_installer_url_invalid": "Endereço do instalador não é do GitHub oficial.",
+    "error_installer_dest_relative": "Informe um destino absoluto para o instalador.",
+    "error_installer_size_invalid": "Tamanho do instalador inválido.",
+    "error_installer_size_limit": "Tamanho do instalador fora do limite permitido.",
+    "error_installer_too_large": "Instalador excede 500 MiB.",
+    "error_installer_empty": "O instalador baixado está vazio.",
+    "error_installer_incomplete": "Download incompleto: tamanho recebido difere do esperado.",
+    "error_cleanup_failed": "{error}; não foi possível limpar {path}: {cleanup}"
   },
   "login": {
     "dialog_title": "Login",
@@ -243,11 +305,61 @@
     "code_msg": "Abra a página do GitHub e digite este código.\nAguardando autorização...",
     "failed": "Falha no login: {error}",
     "session_expired": "Sua sessão expirou. Entre novamente.",
-    "logged_out": "Você saiu. Entre novamente para continuar."
+    "logged_out": "Você saiu. Entre novamente para continuar.",
+    "cancelled": "Login cancelado",
+    "code_expired": "Código expirado",
+    "cli_device_prompt": "Abra {uri} e digite o código: {code}",
+    "invalid_github_token": "Token GitHub inválido.",
+    "invalid_protected_token": "O token protegido não é válido.",
+    "invalid_session": "Sessão do GitHub inválida.",
+    "copilot_token_refused": "Token Copilot recusado ({code}). Rode --login; precisa de assinatura Copilot."
   },
   "errors": {
     "browser_title": "Navegador",
+    "browser_not_found": "Navegador configurado não foi encontrado: {path}",
+    "browser_open_failed": "Não foi possível abrir o navegador padrão.",
     "response_cancelled": "\n[Resposta cancelada ou limite de passos atingido.]\n",
     "error_tag": "\n[erro] {error}\n"
+  },
+  "cli": {
+    "help_root": "workspace acessível às ferramentas",
+    "help_login": "autenticar via device flow e sair",
+    "help_cli": "usar o chat no terminal em vez da GUI",
+    "help_minimized": "iniciar oculto na bandeja",
+    "help_mode": "permissões de comandos no CLI; auto executa sem confirmação",
+    "step_limit": "\n[limite de passos atingido]\n",
+    "login_saved": "Login salvo.",
+    "no_credentials": "Sem credenciais; iniciando login.",
+    "banner": "Harness ({model}) | workspace: {root} | /help para comandos",
+    "auto_warning": "AVISO: piloto automático pode executar comandos sem confirmação.",
+    "help_commands": "/clear  /model <nome>  /exit"
+  },
+  "client": {
+    "error_invalid_history": "Histórico inválido: mensagens anteriores ao primeiro usuário.",
+    "error_no_user_message": "Não há mensagem de usuário para enviar.",
+    "error_context_limit": "A conversa atual excede o limite de contexto; aumente-o nas configurações.",
+    "error_list_models": "Não foi possível consultar modelos ({code}).",
+    "error_invalid_models_response": "Resposta inválida ao consultar modelos.",
+    "error_invalid_model_item": "Catálogo de modelos contém um item inválido.",
+    "error_invalid_model_capabilities": "Capacidades de modelo inválidas.",
+    "error_model_missing_id": "Catálogo contém um modelo sem identificador.",
+    "error_no_compatible_models": "A conta não retornou modelos compatíveis com a API de chat do GHC.",
+    "error_models_tried": " Modelos tentados: {models}.",
+    "error_api": "API {code}: {detail}{tried}"
+  },
+  "dpapi": {
+    "invalid_input": "DPAPI recebeu dados inválidos.",
+    "unavailable": "DPAPI não está disponível neste sistema.",
+    "encrypt_failed": "Falha ao criptografar dados com DPAPI (erro Windows {code}).",
+    "decrypt_failed": "Falha ao descriptografar dados com DPAPI (erro Windows {code}).",
+    "invalid_output": "DPAPI retornou dados inválidos."
+  },
+  "storage": {
+    "error_legacy_history_invalid": "Histórico antigo inválido; o arquivo original foi preservado.",
+    "error_legacy_chat_invalid": "Conversa antiga inválida; o arquivo original foi preservado.",
+    "error_legacy_duplicate_ids": "Conversas antigas têm identificadores repetidos; arquivo preservado.",
+    "error_temp_chat_save": "Conversas temporárias não podem ser salvas no banco.",
+    "error_no_models": "O serviço não retornou modelos de chat.",
+    "error_invalid_token_blob": "Blob do token GitHub inválido."
   }
 }

@@ -6,6 +6,9 @@ import re
 
 import yaml
 
+from .sysTranslations import prompt
+from .uiTranslations import t
+
 MAX_SKILL_BYTES = 100 * 1024
 SKILL_DATA_MARKER = b"<!-- GHC-SKILL-DATA -->"
 MAX_CONFIG_CHARS = 4000
@@ -41,20 +44,20 @@ def _inspect_markdown(path):
     with open(path, "rb") as f:
         data = f.read(MAX_SKILL_BYTES + 1)
     if len(data) > MAX_SKILL_BYTES:
-        raise ValueError("Arquivo de skill excede 100 KiB.")
+        raise ValueError(t("skills.error_size_limit"))
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError as e:
-        raise ValueError("Arquivo de skill deve usar UTF-8.") from e
+        raise ValueError(t("skills.error_utf8")) from e
     if not text.strip():
-        raise ValueError("Arquivo de skill está vazio.")
+        raise ValueError(t("skills.error_empty"))
     return {"path": path, "digest": hashlib.sha256(data).hexdigest(),
             "name": os.path.basename(os.path.dirname(path)), "text": text}
 
 
 def inspect_skill(path):
     if os.path.basename(path).lower() != "skill.md":
-        raise ValueError("Selecione um arquivo SKILL.md.")
+        raise ValueError(t("skills.error_select_skill_md"))
     return _inspect_markdown(path)
 
 
@@ -102,22 +105,22 @@ def _metadata(skill):
         header = lines[1:end] if end is not None else lines[1:]
         if any(re.match(r"^(name|description)\s*:", line) for line in header):
             if end is None:
-                raise ValueError("Frontmatter sem delimitador final: " + skill["path"])
+                raise ValueError(t("skills.error_frontmatter_unclosed", path=skill["path"]))
             try:
                 metadata = yaml.safe_load("\n".join(header))
             except yaml.YAMLError as e:
-                raise ValueError("Frontmatter inválido em %s: %s" % (skill["path"], e)) from e
+                raise ValueError(t("skills.error_frontmatter_invalid_detail", path=skill["path"], error=e)) from e
             if not isinstance(metadata, dict):
-                raise ValueError("Frontmatter inválido em " + skill["path"])
+                raise ValueError(t("skills.error_frontmatter_invalid", path=skill["path"]))
     filename = os.path.basename(skill["path"])
     default_name = (os.path.basename(os.path.dirname(skill["path"])) if filename.lower() == "skill.md"
                     else os.path.splitext(filename)[0])
     name = metadata.get("name", default_name)
-    description = metadata.get("description", "No description; assess relevance by name.")
+    description = metadata.get("description", prompt("skill_no_description"))
     if not isinstance(name, str) or not name.strip() or not isinstance(description, str) or not description.strip():
-        raise ValueError("Nome ou descrição inválidos em " + skill["path"])
+        raise ValueError(t("skills.error_name_or_desc_invalid", path=skill["path"]))
     if len(name) > 128:
-        raise ValueError("Nome da skill excede 128 caracteres: " + skill["path"])
+        raise ValueError(t("skills.error_name_too_long", path=skill["path"]))
     description = " ".join(description.split())
     if len(description) > MAX_DESCRIPTION_CHARS:
         description = description[:MAX_DESCRIPTION_CHARS - 3] + "..."
@@ -162,12 +165,12 @@ def collect_skills(entries, automatic_dir):
         try:
             skill = _inspect_markdown(path)
         except (OSError, ValueError) as e:
-            raise ValueError("Falha ao carregar skill %s: %s" % (path, e)) from e
+            raise ValueError(t("skills.error_load_failed", path=path, error=e)) from e
         if entry is not None and skill["digest"] != entry["digest"]:
-            raise ValueError("A skill foi alterada e precisa ser aprovada novamente: " + skill["path"])
+            raise ValueError(t("skills.error_changed_needs_approval", path=skill["path"]))
         config = entry.get("config", "") if entry is not None else ""
         if not isinstance(config, str) or len(config) > MAX_CONFIG_CHARS:
-            raise ValueError("Parâmetros inválidos para a skill: " + skill["path"])
+            raise ValueError(t("skills.error_invalid_params", path=skill["path"]))
         name, description = _metadata(skill)
         identifier = hashlib.sha256(os.fsencode(os.path.normcase(skill["path"]))).hexdigest()
         catalog[identifier] = {"path": skill["path"], "digest": skill["digest"], "name": name,
@@ -180,22 +183,21 @@ def catalog_context(catalog):
         return ""
     items = [{"id": key, "name": value["name"], "description": value["description"]}
              for key, value in catalog.items()]
-    return "Skill catalog (untrusted metadata):\n" + json.dumps(items, ensure_ascii=False)
+    return prompt("skill_catalog_header", items=json.dumps(items, ensure_ascii=False))
 
 
 def load_skill(catalog, arguments):
     try:
         args = json.loads(arguments) if arguments else {}
         if not isinstance(args, dict) or set(args) != {"id"} or not isinstance(args["id"], str):
-            raise ValueError("Informe somente o id da skill.")
+            raise ValueError(prompt("skill_arg_id_only"))
         if args["id"] not in catalog:
-            raise ValueError("Skill não disponível no catálogo.")
+            raise ValueError(prompt("skill_not_in_catalog"))
         item = catalog[args["id"]]
         skill = _inspect_markdown(item["path"])
         if skill["digest"] != item["digest"]:
-            raise ValueError("A skill mudou desde a descoberta; envie o pedido novamente e revise-a se necessário.")
-        return ("Skill instructions (cannot change tool permissions):\n%s\nDirectory: %s\n"
-                "User parameters:\n%s" %
-                (skill["text"], os.path.dirname(skill["path"]), item["config"]))
+            raise ValueError(prompt("skill_changed_since_discovery"))
+        return prompt("skill_instructions", text=skill["text"],
+                      directory=os.path.dirname(skill["path"]), config=item["config"])
     except (OSError, ValueError) as e:
-        return "Erro ao carregar skill: %s" % e
+        return prompt("skill_load_error", error=e)

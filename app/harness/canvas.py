@@ -5,6 +5,8 @@ import re
 import urllib.parse
 import urllib.request
 
+from .uiTranslations import t
+
 MAX_WEB_BYTES = 2 * 1024 * 1024
 MAX_CANVAS_CHARS = 500000
 MARKER = re.compile(r"```ghc-canvas[ \t]*\r?\n(.*?)\r?\n```", re.DOTALL)
@@ -53,7 +55,7 @@ def valid_url(url):
 class _SafeRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if not valid_url(newurl):
-            raise ValueError("Redirecionamento para endereço não permitido.")
+            raise ValueError(t("canvas.error_redirect_blocked"))
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -82,22 +84,22 @@ class _TextExtractor(html.parser.HTMLParser):
 
 def fetch_page(url):
     if not valid_url(url):
-        raise ValueError("Informe uma URL HTTP ou HTTPS sem credenciais.")
+        raise ValueError(t("canvas.invalid_url_msg"))
     req = urllib.request.Request(url, headers={"User-Agent": "GHC/1.0", "Accept": "text/html,text/plain"})
     with urllib.request.build_opener(_SafeRedirect()).open(req, timeout=30) as response:
         content_type = response.headers.get_content_type()
         if content_type not in ("text/html", "text/plain"):
-            raise ValueError("A página não é HTML ou texto simples: " + content_type)
+            raise ValueError(t("canvas.error_not_html", content_type=content_type))
         data = response.read(MAX_WEB_BYTES + 1)
         if len(data) > MAX_WEB_BYTES:
-            raise ValueError("Página excede 2 MiB.")
+            raise ValueError(t("canvas.error_page_too_large"))
         charset = response.headers.get_content_charset() or "utf-8"
     try:
         text = data.decode(charset, "replace")
     except LookupError as e:
-        raise ValueError("Codificação de página desconhecida: " + charset) from e
+        raise ValueError(t("canvas.error_unknown_charset", charset=charset)) from e
     if content_type == "text/html":
         parser = _TextExtractor()
         parser.feed(text)
         text = "".join(parser.parts)
-    return (text[:MAX_CANVAS_CHARS] + "\n[Visualização truncada]") if len(text) > MAX_CANVAS_CHARS else text
+    return (text[:MAX_CANVAS_CHARS] + t("canvas.view_truncated")) if len(text) > MAX_CANVAS_CHARS else text

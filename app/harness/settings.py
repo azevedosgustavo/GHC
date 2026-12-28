@@ -3,6 +3,7 @@ import json
 import os
 
 from .auth import CONFIG_DIR
+from .uiTranslations import t
 
 SETTINGS_FILE = os.path.join(CONFIG_DIR, "settings.json")
 DEFAULTS = {"theme": "system", "permission": "chat", "model": "Automático (GHC)",
@@ -19,7 +20,7 @@ def load_settings():
     except FileNotFoundError:
         return dict(DEFAULTS)
     if not isinstance(data, dict):
-        raise ValueError("Arquivo de configurações inválido.")
+        raise ValueError(t("settings.error_invalid_file"))
     result = dict(DEFAULTS)
     result.update(data)
     return result

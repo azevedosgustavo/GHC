@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 
 from . import __version__
+from .uiTranslations import t
 
 API = "https://api.github.com/repos/azevedosgustavo/GHC/releases/latest"
 LICENSE_FILE = "License.md"
@@ -20,7 +21,7 @@ MAX_SETUP_BYTES = 500 * 1024 * 1024
 def version(value):
     match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", value)
     if not match:
-        raise ValueError("Versão não reconhecida: %s" % value)
+        raise ValueError(t("updates.error_version_unrecognized", value=value))
     return tuple(int(part) for part in match.groups())
 
 
@@ -32,13 +33,13 @@ def _latest_release():
             data = response.read(MAX_RELEASE_BYTES + 1)
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            raise RuntimeError("Nenhuma release pública encontrada ou repositório inacessível (HTTP 404).") from e
+            raise RuntimeError(t("updates.error_release_not_found")) from e
         raise
     if len(data) > MAX_RELEASE_BYTES:
-        raise ValueError("Resposta de releases excede o limite.")
+        raise ValueError(t("updates.error_release_size"))
     release = json.loads(data.decode("utf-8"))
     if not isinstance(release, dict) or not isinstance(release.get("tag_name"), str):
-        raise ValueError("Resposta de release inválida.")
+        raise ValueError(t("updates.error_release_invalid"))
     version(release["tag_name"])
     return release
 
@@ -58,15 +59,15 @@ def license_document_url():
             return None
         raise
     if len(data) > MAX_LICENSE_METADATA_BYTES:
-        raise ValueError("Resposta da licença excede o limite.")
+        raise ValueError(t("updates.error_license_size"))
     document = json.loads(data.decode("utf-8"))
     if not isinstance(document, dict) or document.get("path") != LICENSE_FILE:
-        raise ValueError("Resposta da licença inválida.")
+        raise ValueError(t("updates.error_license_invalid"))
     if document.get("type") != "file":
         return None
     size = document.get("size")
     if not isinstance(size, int) or size < 0:
-        raise ValueError("Tamanho da licença inválido.")
+        raise ValueError(t("updates.error_license_len_invalid"))
     if size == 0:
         return None
     url = document.get("html_url")
@@ -74,7 +75,7 @@ def license_document_url():
     if (parsed is None or parsed.scheme != "https" or parsed.netloc != "github.com" or
             not parsed.path.startswith("/azevedosgustavo/GHC/blob/") or
             not parsed.path.endswith("/" + LICENSE_FILE) or parsed.query or parsed.fragment):
-        raise ValueError("Endereço da licença no GitHub inválido.")
+        raise ValueError(t("updates.error_license_url_invalid"))
     return url
 
 
@@ -85,13 +86,13 @@ def check_latest():
         return None
     assets = release.get("assets")
     if not isinstance(assets, list):
-        raise ValueError("A release não contém uma lista de arquivos válida.")
+        raise ValueError(t("updates.error_release_assets_invalid"))
     expected = "https://github.com/azevedosgustavo/GHC/releases/download/%s/GHC-Setup.exe" % tag
     for asset in assets:
         if (isinstance(asset, dict) and asset.get("name") == "GHC-Setup.exe" and
                 asset.get("browser_download_url") == expected):
             return {"version": tag, "url": expected}
-    raise ValueError("A release %s não possui GHC-Setup.exe no repositório oficial." % tag)
+    raise ValueError(t("updates.error_release_no_setup", tag=tag))
 
 
 def _allowed_download_url(url):
@@ -107,7 +108,7 @@ def _allowed_download_url(url):
 class _DownloadRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if not _allowed_download_url(newurl):
-            raise ValueError("Redirecionamento de atualização não permitido: " + newurl)
+            raise ValueError(t("updates.error_redirect_blocked", url=newurl))
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -116,9 +117,9 @@ def download_setup(url, destination):
     if (not _allowed_download_url(url) or parsed.hostname != "github.com" or parsed.query or parsed.fragment or
             not re.fullmatch(r"/azevedosgustavo/GHC/releases/download/v?\d+\.\d+\.\d+/GHC-Setup\.exe",
                              parsed.path)):
-        raise ValueError("Endereço do instalador não é do GitHub oficial.")
+        raise ValueError(t("updates.error_installer_url_invalid"))
     if not os.path.isabs(destination):
-        raise ValueError("Informe um destino absoluto para o instalador.")
+        raise ValueError(t("updates.error_installer_dest_relative"))
     fd, temporary = tempfile.mkstemp(prefix=".ghc-download-", suffix=".tmp",
                                       dir=os.path.dirname(destination))
     try:
@@ -131,9 +132,9 @@ def download_setup(url, destination):
                     try:
                         expected_size = int(length)
                     except ValueError as e:
-                        raise ValueError("Tamanho do instalador inválido.") from e
+                        raise ValueError(t("updates.error_installer_size_invalid")) from e
                     if expected_size <= 0 or expected_size > MAX_SETUP_BYTES:
-                        raise ValueError("Tamanho do instalador fora do limite permitido.")
+                        raise ValueError(t("updates.error_installer_size_limit"))
                 else:
                     expected_size = None
                 total = 0
@@ -143,12 +144,12 @@ def download_setup(url, destination):
                         break
                     total += len(chunk)
                     if total > MAX_SETUP_BYTES:
-                        raise ValueError("Instalador excede 500 MiB.")
+                        raise ValueError(t("updates.error_installer_too_large"))
                     target.write(chunk)
                 if total == 0:
-                    raise ValueError("O instalador baixado está vazio.")
+                    raise ValueError(t("updates.error_installer_empty"))
                 if expected_size is not None and total != expected_size:
-                    raise ValueError("Download incompleto: tamanho recebido difere do esperado.")
+                    raise ValueError(t("updates.error_installer_incomplete"))
         os.replace(temporary, destination)
     except Exception as e:
         if fd is not None:
@@ -156,5 +157,5 @@ def download_setup(url, destination):
         try:
             os.remove(temporary)
         except OSError as cleanup:
-            raise OSError("%s; não foi possível limpar %s: %s" % (e, temporary, cleanup)) from e
+            raise OSError(t("updates.error_cleanup_failed", error=e, path=temporary, cleanup=cleanup)) from e
         raise

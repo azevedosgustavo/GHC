@@ -6,6 +6,7 @@ import urllib.request
 import urllib.error
 
 from .dpapi import DPAPIUnprotectError, protect_data, unprotect_data
+from .uiTranslations import t
 
 CLIENT_ID = "Iv1.b507a08c87ecfe98"  # public GitHub Copilot editor client id
 CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".copilot-harness")
@@ -47,7 +48,7 @@ def device_poll(d, cancelled=lambda: False):
     while time.time() < deadline:
         for _ in range(interval * 2):
             if cancelled():
-                raise RuntimeError("Login cancelado")
+                raise RuntimeError(t("login.cancelled"))
             time.sleep(0.5)
         r = _post_json("https://github.com/login/oauth/access_token", {
             "client_id": CLIENT_ID,
@@ -61,14 +62,14 @@ def device_poll(d, cancelled=lambda: False):
         if err == "slow_down":
             interval += 5
         elif err != "authorization_pending":
-            raise RuntimeError("Falha no login: %s" % (r.get("error_description") or err))
-    raise RuntimeError("Codigo expirado")
+            raise RuntimeError(t("login.failed", error=r.get("error_description") or err))
+    raise RuntimeError(t("login.code_expired"))
 
 
 def device_login(out=print):
     """Terminal flow."""
     d = device_start()
-    out("Abra %s e digite o codigo: %s" % (d["verification_uri"], d["user_code"]))
+    out(t("login.cli_device_prompt", uri=d["verification_uri"], code=d["user_code"]))
     return device_poll(d)
 
 
@@ -95,7 +96,7 @@ def _remove_legacy_token():
 
 def _encrypt_token(token):
     if not isinstance(token, str) or not token:
-        raise ValueError("Token GitHub inválido.")
+        raise ValueError(t("login.invalid_github_token"))
     return protect_data(token.encode("utf-8"))
 
 
@@ -103,9 +104,9 @@ def _decrypt_token(blob):
     try:
         token = unprotect_data(blob).decode("utf-8")
     except UnicodeError:
-        raise DPAPIUnprotectError("O token protegido não é válido.") from None
+        raise DPAPIUnprotectError(t("login.invalid_protected_token")) from None
     if not token:
-        raise DPAPIUnprotectError("O token protegido não é válido.")
+        raise DPAPIUnprotectError(t("login.invalid_protected_token"))
     return token
 
 
@@ -181,8 +182,8 @@ class CopilotSession:
                 data = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             if e.code == 401:
-                raise AuthError("Sessao do GitHub invalida.")
-            raise RuntimeError("Token Copilot recusado (%s). Rode --login; precisa de assinatura Copilot." % e.code)
+                raise AuthError(t("login.invalid_session"))
+            raise RuntimeError(t("login.copilot_token_refused", code=e.code))
         self._token = data["token"]
         self._expires = data.get("expires_at", time.time() + 600)
         self.api_base = data.get("endpoints", {}).get("api", self.api_base)

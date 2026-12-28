@@ -2,6 +2,8 @@
 import ctypes
 from ctypes import wintypes
 
+from .uiTranslations import t
+
 
 class DPAPIError(RuntimeError):
     """DPAPI could not protect or unprotect data."""
@@ -26,13 +28,13 @@ def _blob(data):
 def _crypt(data, unprotect):
     if not isinstance(data, bytes) or not data:
         error = DPAPIUnprotectError if unprotect else DPAPIError
-        raise error("DPAPI recebeu dados inválidos.")
+        raise error(t("dpapi.invalid_input"))
 
     try:
         crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     except (AttributeError, OSError):
-        raise DPAPIError("DPAPI não está disponível neste sistema.") from None
+        raise DPAPIError(t("dpapi.unavailable")) from None
 
     input_blob, input_buffer = _blob(data)
     output_blob = _DataBlob()
@@ -76,11 +78,11 @@ def _crypt(data, unprotect):
         if not succeeded:
             code = ctypes.get_last_error()
             error = DPAPIUnprotectError if unprotect else DPAPIError
-            action = "descriptografar" if unprotect else "criptografar"
-            raise error("Falha ao %s dados com DPAPI (erro Windows %d)." % (action, code))
+            key = "dpapi.decrypt_failed" if unprotect else "dpapi.encrypt_failed"
+            raise error(t(key, code=code))
         if not output_blob.pbData or not output_blob.cbData:
             error = DPAPIUnprotectError if unprotect else DPAPIError
-            raise error("DPAPI retornou dados inválidos.")
+            raise error(t("dpapi.invalid_output"))
         return ctypes.string_at(output_blob.pbData, output_blob.cbData)
     finally:
         if output_blob.pbData:

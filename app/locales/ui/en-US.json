@@ -68,7 +68,8 @@
     "allowed_tag": "[Allowed]\n",
     "denied_tag": "[Denied]\n",
     "pending_error": "There is already a pending confirmation.",
-    "invalid_default": "Invalid default permission mode in settings."
+    "invalid_default": "Invalid default permission mode in settings.",
+    "invalid_mode": "Invalid permission mode: {mode}"
   },
   "theme": {
     "system": "System",
@@ -95,6 +96,7 @@
     "waiting_update": "Wait for account models to finish refreshing.",
     "select_required": "Select a preferred model.",
     "unavailable_settings": "The preferred model is unavailable on this account. Refresh models or select Automatic.",
+    "no_compatible_catalog": "No compatible model found in the catalog; choose a model manually or refresh.",
     "dialog_title": "Models"
   },
   "about": {
@@ -102,6 +104,7 @@
     "heading": "About GHC Multi-AI",
     "subtitle": "General Harness Core — desktop chat, coding and automation assistant.",
     "windows_version": "Windows version",
+    "windows_version_incomplete": "Incomplete Windows version information.",
     "installed_version": "Installed GHC version",
     "latest_version": "Latest version on GitHub",
     "checking_github": "Checking GitHub…",
@@ -150,7 +153,8 @@
     "limits_error": "Limits: context 0–10,000,000; menu font 8–24; chat font 8–30.",
     "invalid_files_dir": "Enter a valid absolute files folder.",
     "auto_default_title": "Autopilot",
-    "auto_default_msg": "When GHC starts, commands may run without confirmation using your privileges. Use this mode as default?"
+    "auto_default_msg": "When GHC starts, commands may run without confirmation using your privileges. Use this mode as default?",
+    "error_invalid_file": "Invalid settings file."
   },
   "skills": {
     "dialog_title": "Skills",
@@ -175,7 +179,19 @@
     "add_btn": "Add SKILL.md",
     "discover_btn": "Discover folder",
     "toggle_btn": "Enable / disable",
-    "remove_btn": "Remove"
+    "remove_btn": "Remove",
+    "error_size_limit": "Skill file exceeds 100 KiB.",
+    "error_utf8": "Skill file must use UTF-8.",
+    "error_empty": "Skill file is empty.",
+    "error_select_skill_md": "Select a SKILL.md file.",
+    "error_frontmatter_unclosed": "Frontmatter missing closing delimiter: {path}",
+    "error_frontmatter_invalid_detail": "Invalid frontmatter in {path}: {error}",
+    "error_frontmatter_invalid": "Invalid frontmatter in {path}",
+    "error_name_or_desc_invalid": "Invalid name or description in {path}",
+    "error_name_too_long": "Skill name exceeds 128 characters: {path}",
+    "error_load_failed": "Failed to load skill {path}: {error}",
+    "error_changed_needs_approval": "The skill has changed and must be approved again: {path}",
+    "error_invalid_params": "Invalid parameters for skill: {path}"
   },
   "canvas": {
     "open_btn": "Open in panel: {title}",
@@ -190,7 +206,12 @@
     "open_page_msg": "Download content from this URL?\n{url}",
     "open_chat_first": "Open a conversation to view a page.",
     "loading_page": "Loading page...",
-    "error_prefix": "Error: {error}"
+    "error_prefix": "Error: {error}",
+    "error_redirect_blocked": "Redirect to a disallowed address.",
+    "error_not_html": "Page is not HTML or plain text: {content_type}",
+    "error_page_too_large": "Page exceeds 2 MiB.",
+    "error_unknown_charset": "Unknown page encoding: {charset}",
+    "view_truncated": "\n[View truncated]"
   },
   "attachments": {
     "dialog_title": "Attachments",
@@ -203,7 +224,29 @@
     "paste_error_title": "Paste image",
     "save_error": "Could not save attachments: {error}",
     "default_chat_title": "Attachments",
-    "cleanup_warning": "Could not remove attachment copies:\n{errors}"
+    "cleanup_warning": "Could not remove attachment copies:\n{errors}",
+    "error_pasted_size": "Pasted image exceeds 2 MiB.",
+    "error_file_size": "File exceeds 2 MiB: {name}",
+    "error_doc_uncompressed_size": "Uncompressed document exceeds 20 MiB.",
+    "error_doc_encrypted": "Password-protected documents are not supported.",
+    "error_pdf_encrypted": "Password-protected PDFs are not supported.",
+    "error_pdf_pages": "PDF exceeds the 100-page limit.",
+    "error_text_limit": "Extracted text exceeds 500,000 characters.",
+    "error_pdf_no_text": "PDF has no extractable text; scanned documents require OCR.",
+    "error_sheet_cells": "Spreadsheet exceeds the 20,000-cell limit.",
+    "error_doc_no_text": "Document contains no extractable text.",
+    "error_doc_read": "Could not read document: {error}",
+    "error_pasted_invalid": "Invalid pasted image.",
+    "error_pdf_size": "PDF exceeds 20 MiB: {name}",
+    "error_non_pdf_total": "Non-PDF attachments combined exceed 4 MiB.",
+    "error_total_size": "Combined attachments exceed 20 MiB.",
+    "error_unsupported_format": "Unsupported format: {name}. Use UTF-8 text, image, PDF, DOCX, or XLSX.",
+    "error_binary_unsupported": "Unsupported binary file: {name}",
+    "error_invalid_chat_id": "Invalid conversation identifier.",
+    "error_dir_symlink": "The attachments folder cannot contain symlinks.",
+    "error_cleanup_partial": "{error}; failed to clean up partial copies: {cleanup}",
+    "error_invalid_ref": "Invalid attachment reference.",
+    "error_dir_contains_symlink": "Attachments folder contains a symlink: {path}"
   },
   "chats": {
     "default_title": "New chat",
@@ -228,7 +271,26 @@
     "none_available": "No newer version found.",
     "available_msg": "Version {version} is available. Download the installer?\nThe installer will not run automatically.",
     "download_failed": "Download failed: {error}",
-    "download_complete": "Installer saved to:\n{path}\nRun it manually after verifying its source."
+    "download_complete": "Installer saved to:\n{path}\nRun it manually after verifying its source.",
+    "error_version_unrecognized": "Unrecognized version: {value}",
+    "error_release_not_found": "No public release found or repository inaccessible (HTTP 404).",
+    "error_release_size": "Releases response exceeds the limit.",
+    "error_release_invalid": "Invalid release response.",
+    "error_license_size": "License response exceeds the limit.",
+    "error_license_invalid": "Invalid license response.",
+    "error_license_len_invalid": "Invalid license size.",
+    "error_license_url_invalid": "Invalid GitHub license URL.",
+    "error_release_assets_invalid": "Release does not contain a valid assets list.",
+    "error_release_no_setup": "Release {tag} does not include GHC-Setup.exe in the official repository.",
+    "error_redirect_blocked": "Update redirect not allowed: {url}",
+    "error_installer_url_invalid": "Installer URL is not from the official GitHub repository.",
+    "error_installer_dest_relative": "Provide an absolute destination path for the installer.",
+    "error_installer_size_invalid": "Invalid installer size.",
+    "error_installer_size_limit": "Installer size is outside the allowed limit.",
+    "error_installer_too_large": "Installer exceeds 500 MiB.",
+    "error_installer_empty": "Downloaded installer is empty.",
+    "error_installer_incomplete": "Incomplete download: received size does not match expected size.",
+    "error_cleanup_failed": "{error}; could not remove {path}: {cleanup}"
   },
   "login": {
     "dialog_title": "Sign in",
@@ -243,11 +305,61 @@
     "code_msg": "Open the GitHub page and enter this code.\nWaiting for authorization...",
     "failed": "Sign-in failed: {error}",
     "session_expired": "Your session expired. Sign in again.",
-    "logged_out": "You have signed out. Sign in again to continue."
+    "logged_out": "You have signed out. Sign in again to continue.",
+    "cancelled": "Sign-in cancelled",
+    "code_expired": "Code expired",
+    "cli_device_prompt": "Open {uri} and enter the code: {code}",
+    "invalid_github_token": "Invalid GitHub token.",
+    "invalid_protected_token": "The protected token is not valid.",
+    "invalid_session": "Invalid GitHub session.",
+    "copilot_token_refused": "Copilot token refused ({code}). Run --login; a Copilot subscription is required."
   },
   "errors": {
     "browser_title": "Browser",
+    "browser_not_found": "Configured browser not found: {path}",
+    "browser_open_failed": "Could not open the default browser.",
     "response_cancelled": "\n[Response cancelled or step limit reached.]\n",
     "error_tag": "\n[error] {error}\n"
+  },
+  "cli": {
+    "help_root": "workspace accessible to tools",
+    "help_login": "authenticate via device flow and exit",
+    "help_cli": "use terminal chat instead of the GUI",
+    "help_minimized": "start hidden in the system tray",
+    "help_mode": "CLI command permissions; auto runs without confirmation",
+    "step_limit": "\n[step limit reached]\n",
+    "login_saved": "Login saved.",
+    "no_credentials": "No credentials found; starting sign-in.",
+    "banner": "Harness ({model}) | workspace: {root} | /help for commands",
+    "auto_warning": "WARNING: autopilot can run commands without confirmation.",
+    "help_commands": "/clear  /model <name>  /exit"
+  },
+  "client": {
+    "error_invalid_history": "Invalid history: messages before the first user message.",
+    "error_no_user_message": "No user message to send.",
+    "error_context_limit": "The current conversation exceeds the context limit; increase it in settings.",
+    "error_list_models": "Could not query models ({code}).",
+    "error_invalid_models_response": "Invalid response when querying models.",
+    "error_invalid_model_item": "Model catalog contains an invalid item.",
+    "error_invalid_model_capabilities": "Invalid model capabilities.",
+    "error_model_missing_id": "Catalog contains a model without an identifier.",
+    "error_no_compatible_models": "The account returned no models compatible with GHC's chat API.",
+    "error_models_tried": " Models tried: {models}.",
+    "error_api": "API {code}: {detail}{tried}"
+  },
+  "dpapi": {
+    "invalid_input": "DPAPI received invalid data.",
+    "unavailable": "DPAPI is not available on this system.",
+    "encrypt_failed": "Failed to encrypt data with DPAPI (Windows error {code}).",
+    "decrypt_failed": "Failed to decrypt data with DPAPI (Windows error {code}).",
+    "invalid_output": "DPAPI returned invalid data."
+  },
+  "storage": {
+    "error_legacy_history_invalid": "Invalid legacy history; the original file was preserved.",
+    "error_legacy_chat_invalid": "Invalid legacy conversation; the original file was preserved.",
+    "error_legacy_duplicate_ids": "Legacy conversations have duplicate identifiers; file preserved.",
+    "error_temp_chat_save": "Temporary conversations cannot be saved to the database.",
+    "error_no_models": "The service returned no chat models.",
+    "error_invalid_token_blob": "Invalid GitHub token blob."
   }
 }

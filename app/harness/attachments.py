@@ -17,6 +17,9 @@ from openpyxl.utils.exceptions import InvalidFileException
 from pypdf import PdfReader
 from pypdf.errors import DependencyError, PyPdfError
 
+from .sysTranslations import prompt
+from .uiTranslations import t
+
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_BYTES = 4 * 1024 * 1024
 MAX_PDF_BYTES = 20 * 1024 * 1024
@@ -38,7 +41,7 @@ def clipboard_attachments():
         finally:
             content.close()
         if len(data) > MAX_FILE_BYTES:
-            raise ValueError("Imagem colada excede 2 MiB.")
+            raise ValueError(t("attachments.error_pasted_size"))
         return [{"name": "imagem-colada-%s.png" % uuid.uuid4().hex[:8], "data": data}]
     if isinstance(content, list) and content:
         for path in content:
@@ -47,7 +50,7 @@ def clipboard_attachments():
             if not _image_type(header):
                 return []
             if os.path.getsize(path) > MAX_FILE_BYTES:
-                raise ValueError("Arquivo excede 2 MiB: %s" % os.path.basename(path))
+                raise ValueError(t("attachments.error_file_size", name=os.path.basename(path)))
         return content
     return []
 
@@ -67,9 +70,9 @@ def _image_type(data):
 def _check_office_archive(data):
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         if sum(item.file_size for item in archive.infolist()) > MAX_DOCUMENT_BYTES:
-            raise ValueError("Documento descompactado excede 20 MiB.")
+            raise ValueError(t("attachments.error_doc_uncompressed_size"))
         if any(item.flag_bits & 1 for item in archive.infolist()):
-            raise ValueError("Documento protegido por senha não é suportado.")
+            raise ValueError(t("attachments.error_doc_encrypted"))
 
 
 def _extract_document(data, ext):
@@ -77,20 +80,20 @@ def _extract_document(data, ext):
         if ext == ".pdf":
             reader = PdfReader(io.BytesIO(data))
             if reader.is_encrypted:
-                raise ValueError("PDF protegido por senha não é suportado.")
+                raise ValueError(t("attachments.error_pdf_encrypted"))
             if len(reader.pages) > 100:
-                raise ValueError("PDF excede o limite de 100 páginas.")
+                raise ValueError(t("attachments.error_pdf_pages"))
             parts = []
             size = 0
             for i, page in enumerate(reader.pages):
-                part = "[Página %d]\n%s" % (i + 1, page.extract_text())
+                part = prompt("attachment_page", page=i + 1, text=page.extract_text())
                 size += len(part)
                 if size > MAX_TEXT_CHARS:
-                    raise ValueError("Texto extraído excede 500.000 caracteres.")
+                    raise ValueError(t("attachments.error_text_limit"))
                 parts.append(part)
             body = "\n".join(parts)
             if not any(page.strip() for page in [p.split("\n", 1)[1] for p in parts]):
-                raise ValueError("PDF sem texto extraível; documentos digitalizados precisam de OCR.")
+                raise ValueError(t("attachments.error_pdf_no_text"))
             return body
         _check_office_archive(data)
         if ext == ".docx":
@@ -111,28 +114,28 @@ def _extract_document(data, ext):
                 size = 0
                 for sheet in workbook.worksheets:
                     if sheet.max_row and sheet.max_column and sheet.max_row * sheet.max_column > MAX_CELLS:
-                        raise ValueError("Planilha excede o limite de 20.000 células.")
-                    parts.append("[Planilha: %s]" % sheet.title)
+                        raise ValueError(t("attachments.error_sheet_cells"))
+                    parts.append(prompt("attachment_sheet", title=sheet.title))
                     for row in sheet.iter_rows(values_only=True):
                         count += len(row)
                         if count > MAX_CELLS:
-                            raise ValueError("Planilha excede o limite de 20.000 células.")
+                            raise ValueError(t("attachments.error_sheet_cells"))
                         line = "\t".join("" if value is None else str(value) for value in row)
                         size += len(line)
                         if size > MAX_TEXT_CHARS:
-                            raise ValueError("Texto extraído excede 500.000 caracteres.")
+                            raise ValueError(t("attachments.error_text_limit"))
                         parts.append(line)
                 body = "\n".join(parts)
             finally:
                 workbook.close()
         if len(body) > MAX_TEXT_CHARS:
-            raise ValueError("Texto extraído excede 500.000 caracteres.")
+            raise ValueError(t("attachments.error_text_limit"))
         if not body.strip():
-            raise ValueError("Documento não contém texto extraível.")
+            raise ValueError(t("attachments.error_doc_no_text"))
         return body
     except (DependencyError, PyPdfError, zipfile.BadZipFile, PackageNotFoundError, XMLSyntaxError,
             InvalidFileException, KeyError) as e:
-        raise ValueError("Não foi possível ler o documento: %s" % e) from e
+        raise ValueError(t("attachments.error_doc_read", error=e)) from e
 
 
 def prepare_content(text, paths):
@@ -144,7 +147,7 @@ def prepare_content(text, paths):
         if isinstance(path, dict):
             name, data = path.get("name"), path.get("data")
             if not isinstance(name, str) or not name or not isinstance(data, bytes) or not _image_type(data):
-                raise ValueError("Imagem colada inválida.")
+                raise ValueError(t("attachments.error_pasted_invalid"))
             is_pdf = False
         else:
             name = os.path.basename(path)
@@ -154,16 +157,16 @@ def prepare_content(text, paths):
                 limit = MAX_PDF_BYTES if is_pdf else MAX_FILE_BYTES
                 data = header + f.read(max(0, limit + 1 - len(header)))
         if is_pdf and len(data) > MAX_PDF_BYTES:
-            raise ValueError("PDF excede 20 MiB: %s" % name)
+            raise ValueError(t("attachments.error_pdf_size", name=name))
         if not is_pdf and len(data) > MAX_FILE_BYTES:
-            raise ValueError("Arquivo excede 2 MiB: %s" % name)
+            raise ValueError(t("attachments.error_file_size", name=name))
         total += len(data)
         if not is_pdf:
             other_total += len(data)
             if other_total > MAX_TOTAL_BYTES:
-                raise ValueError("Os anexos que não são PDF juntos excedem 4 MiB.")
+                raise ValueError(t("attachments.error_non_pdf_total"))
         if total > MAX_MESSAGE_BYTES:
-            raise ValueError("Os anexos juntos excedem 20 MiB.")
+            raise ValueError(t("attachments.error_total_size"))
         name = os.path.basename(name).replace("\n", " ").replace("\r", " ")
         block_index = len(blocks)
         image_type = _image_type(data)
@@ -179,9 +182,9 @@ def prepare_content(text, paths):
                 try:
                     body = data.decode("utf-8-sig")
                 except UnicodeDecodeError:
-                    raise ValueError("Formato não suportado: %s. Use texto UTF-8, imagem, PDF, DOCX ou XLSX." % name)
+                    raise ValueError(t("attachments.error_unsupported_format", name=name))
                 if any(ord(c) < 32 and c not in "\n\r\t" for c in body):
-                    raise ValueError("Arquivo binario nao suportado: %s" % name)
+                    raise ValueError(t("attachments.error_binary_unsupported", name=name))
             blocks.append({"type": "text", "text": "Arquivo anexado: %s\n%s" % (name, body)})
         files.append({"name": name, "data": data, "block": block_index})
     return (blocks if paths else text), files

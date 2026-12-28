@@ -1,6 +1,8 @@
 """Simple local routing; this is not GitHub Copilot Fusion."""
 import re
 
+from .uiTranslations import t
+
 AUTO_MODEL = "Automático (GHC)"
 DEFAULT_MODEL = "gpt-4o"
 COMPLEX_MODEL = "gpt-4.1"
@@ -46,7 +48,7 @@ def choose_model(messages, available=None):
                       and isinstance(m["capabilities"].get("supports"), dict)
                       and m["capabilities"]["supports"].get("vision") is True]
     if not candidates:
-        raise ValueError("Não há modelo compatível no catálogo; escolha um modelo manualmente ou atualize.")
+        raise ValueError(t("model.no_compatible_catalog"))
     ids = {m["id"] for m in candidates}
     preferred = (["gpt-4o", "gpt-4.1"] if image or not complex_task else
                  ["gpt-5.3-codex", "gpt-4.1", "gpt-4o"])

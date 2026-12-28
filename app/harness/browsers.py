@@ -5,6 +5,8 @@ import subprocess
 import sys
 import webbrowser
 
+from .uiTranslations import t
+
 
 def installed_browsers():
     if sys.platform != "win32":
@@ -39,7 +41,7 @@ def installed_browsers():
 def open_url(url, executable=""):
     if executable:
         if not os.path.isfile(executable):
-            raise OSError("Navegador configurado não foi encontrado: %s" % executable)
+            raise OSError(t("errors.browser_not_found", path=executable))
         subprocess.Popen([executable, url], stdin=subprocess.DEVNULL)
     elif not webbrowser.open(url):
-        raise OSError("Não foi possível abrir o navegador padrão.")
+        raise OSError(t("errors.browser_open_failed"))
