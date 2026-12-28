@@ -659,7 +659,7 @@ workbook.active["A1"] = "Valor Excel"
 workbook.save("teste.xlsx")
 print("runtime ok")
 """)
-            self.assertIn("Codigo de saida: 0", output)
+            self.assertIn("Exit code: 0", output)
             self.assertIn("runtime ok", output)
             with open(os.path.join(self.tmp, "workspace_module.py"), "w", encoding="utf-8") as f:
                 f.write("VALUE = 'workspace ok'\n")
@@ -668,7 +668,7 @@ print("runtime ok")
             with mock.patch.object(sys, "frozen", True, create=True), \
                     mock.patch.object(sys, "executable", os.path.join(self.tmp, "GHC.exe")):
                 output = tools.run_python_script(self.tmp, "workspace_script.py")
-            self.assertIn("Codigo de saida: 0", output)
+            self.assertIn("Exit code: 0", output)
             self.assertIn("workspace ok", output)
             from pypdf import PdfReader
             from docx import Document
