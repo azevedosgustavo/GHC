@@ -152,6 +152,18 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
 - Em testes que comparam mensagens traduzidas, selecione o idioma esperado e
   restaure o catálogo anterior ao terminar. Para testar a detecção, simule o
   idioma na API do Windows, não na função cuja decisão está sendo verificada.
+  Ao alterar saídas de ferramentas ou erros em `app/locales/system_prompts/` ou
+  `app/locales/ui/`, revise asserções tanto em `app/tests/` quanto em
+  `installer/tests/` (ex.: `test_installer.py` verifica diretamente a saída de
+  `tools.run_python_script`). Em testes que chamam `cli.main()`, inclua
+  `"language"` nas configurações simuladas e restaure o catálogo ativo com
+  `addCleanup`, pois `init_from_settings()` redefine o idioma global para
+  `en-US` quando a chave está ausente.
+- Em execuções locais dos testes (`app/tests` e `installer/tests`), monitore
+  periodicamente (ex.: a cada 60s): no Windows, o processo do `unittest` pode
+  permanecer aberto após imprimir o resumo final. `GuiPromptTest` também grava
+  em `settings.json.tmp` no perfil do usuário quando `USERPROFILE` não é
+  isolado.
 - Para homologar a #38, use dados fictícios, entrada e idioma configurado
   diferentes, e verifique a seleção da skill, a confirmação Manual e a recusa
   sem execução. Testes simulados não comprovam seleção pelo modelo real nem
@@ -179,10 +191,16 @@ as fontes indicadas abaixo: detalhes podem mudar entre versões.
   Python embutido no executável.
 - Ao revisar dependências (issue #75), confira os marcadores de versão do Python
   em `app/requirements.txt`, os pacotes de `installer/requirements.txt` e o que
-  o setup efetivamente distribui ou instala. Cruze as versões com avisos do PyPI
-  ou GitHub e distinga pacote afetado de funcionalidade usada pelo aplicativo.
-  Valide correções nos runtimes e Windows envolvidos; não extrapole uma análise
-  da branch para um instalador publicado sem verificar seu conteúdo.
+  o setup efetivamente distribui ou instala. Lembre-se de que o runtime opcional
+  em `installer/installer/python_runtime.py` instala `PACKAGES` sem pin direto
+  do PyPI (não reflete os pins de `app/requirements.txt`). Cruze as versões com
+  avisos do PyPI/GitHub e distinga pacote afetado de funcionalidade usada pelo
+  aplicativo. Como o Dependabot Alerts avalia a branch padrão (`main`) e não
+  branches de desenvolvimento, use a API em lote do OSV
+  (`https://api.osv.dev/v1/querybatch`) para auditar os pins de uma branch
+  antes do merge. Valide correções nos runtimes e Windows envolvidos; não
+  extrapole uma análise da branch para um instalador publicado sem verificar
+  seu conteúdo.
 - Antes de instalar software, alterar o sistema ou encerrar processos, obtenha
   a autorização necessária e identifique precisamente o alvo. Não altere o
   runtime privado do GHC para preparar o ambiente de desenvolvimento.
